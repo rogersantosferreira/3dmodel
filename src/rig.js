@@ -16,13 +16,14 @@ const DEDOS = ['Index', 'Middle', 'Ring', 'Pinky'];
 /** Do pulso até o centro de uma barra segurada: ao longo dos dedos e para fora da palma (metros). */
 export const PEGADA = { dedos: 0.066, palma: 0.028 };
 
-/**
- * Distâncias da superfície do corpo usadas quando o avatar não informa as suas
- * (valem para um personagem adulto no padrão Mixamo). Ver MEDIDAS_MANEQUIM.
- */
+/** Distâncias da superfície do corpo usadas até o avatar ser medido. Ver src/medidas.js. */
 const MEDIDAS_PADRAO = {
   costas: 0.105,
+  gluteos: 0.105,
+  alturaCostas: 1.3,
+  alturaGluteos: 0.95,
   peito: 0.135,
+  rosto: 0.12,
   trapezio: [0, 0.14, -0.112],
   abdomen: [0, -0.05, 0.15],
 };
@@ -43,9 +44,9 @@ function rotacaoEntreBases(dir0, eixo0, dir1, eixo1) {
 export class Rig {
   /**
    * @param {THREE.Object3D} modelo raiz do avatar (o manequim ou a cena de um GLB)
-   * @param {object} [medidas] distâncias da superfície do corpo; ver MEDIDAS_MANEQUIM
+   * @param {object} [medidas] distâncias da superfície do corpo; ver src/medidas.js
    */
-  constructor(modelo, medidas = modelo.userData?.medidas) {
+  constructor(modelo, medidas) {
     this.modelo = modelo;
     this.medidas = { ...MEDIDAS_PADRAO, ...medidas };
     this.ossos = new Map();
@@ -84,7 +85,10 @@ export class Rig {
       const p = lado > 0 ? 'Left' : 'Right';
       const mao = this.osso(`${p}Hand`);
       const dedos = this._pos(`${p}HandMiddle1`).sub(this._pos(mao.name)).normalize();
-      const palma = new THREE.Vector3(0, -1, 0); // na pose em T a palma aponta para o chão
+      // Normal da palma, tirada da posição dos dedos: vale para pose em T, pose em A ou qualquer outra.
+      const atraves = this._pos(`${p}HandPinky1`).sub(this._pos(`${p}HandIndex1`));
+      const palma = V().crossVectors(atraves, dedos).multiplyScalar(lado);
+      palma.addScaledVector(dedos, -palma.dot(dedos)).normalize();
       const polegar = this._pos(`${p}HandThumb2`).sub(this._pos(`${p}HandThumb1`)).normalize();
       this.maos[lado] = {
         prefixo: p,
@@ -117,16 +121,18 @@ export class Rig {
     const pc = this._pos(nomeC);
     const dirA = pb.clone().sub(pa).normalize();
     const dirB = pc.clone().sub(pb).normalize();
-    return {
-      a, b, c,
-      l1: pa.distanceTo(pb),
-      l2: pb.distanceTo(pc),
-      dirA,
-      dirB,
-      // eixo da dobradiça (cotovelo/joelho) em repouso
-      eixoA: V().crossVectors(dirA, dobra).normalize(),
-      eixoB: V().crossVectors(dirB, dobra).normalize(),
-    };
+    // Eixo da dobradiça (cotovelo/joelho) em repouso. Com o membro reto, vem do lado para
+    // onde ele dobra; se o avatar já descansa com o membro dobrado, vem da própria dobra.
+    let eixoA = V().crossVectors(dirA, dobra).normalize();
+    let eixoB = V().crossVectors(dirB, dobra).normalize();
+    const daDobra = V().crossVectors(dirA, dirB);
+    if (daDobra.length() > 0.15) {
+      daDobra.normalize();
+      if (daDobra.dot(eixoA) < 0) daDobra.negate();
+      eixoA = daDobra;
+      eixoB = daDobra.clone();
+    }
+    return { a, b, c, l1: pa.distanceTo(pb), l2: pb.distanceTo(pc), dirA, dirB, eixoA, eixoB };
   }
 
   /** Volta todos os ossos e a raiz para a pose de repouso. Chame no início de cada quadro. */

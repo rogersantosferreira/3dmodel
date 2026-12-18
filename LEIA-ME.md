@@ -1,6 +1,6 @@
 # Visualizador de exercícios em 3D
 
-Avatar 3D que demonstra exercícios de musculação. A pessoa escolhe o exercício, gira e aproxima a câmera, pausa, muda a velocidade e percorre a repetição pela linha do tempo.
+Modelo 3D que demonstra exercícios de musculação. A pessoa escolhe o exercício e o modelo (manequim, homem ou mulher), gira e aproxima a câmera, pausa, muda a velocidade e percorre a repetição pela linha do tempo.
 
 Exercícios incluídos: supino reto, flexão de braço, remada curvada, levantamento terra, agachamento livre, desenvolvimento, elevação lateral, rosca direta e tríceps testa.
 
@@ -24,8 +24,8 @@ npm run preview      # confere o resultado em http://localhost:5173
 
 | Comando | Saída | Uso |
 |---|---|---|
-| `npm run build` | `dist/index.html` e `dist/app.js` (cerca de 620 KB) | Hospedar em qualquer servidor estático |
-| `npm run build:unico` | `dist/visualizador.html` (cerca de 630 KB) | Um arquivo só, com tudo dentro. Abre com dois cliques e é simples de embutir em um app |
+| `npm run build` | `dist/index.html`, `dist/app.js` (cerca de 620 KB) e `dist/assets/` (os modelos) | Hospedar em qualquer servidor estático |
+| `npm run build:unico` | `dist/visualizador.html` (cerca de 630 KB) | Um arquivo só, que abre com dois cliques. Traz apenas o manequim |
 
 Nos dois casos o three.js entra no pacote e a página deixa de depender do CDN. A única coisa que ainda vem de fora são as fontes do Google; sem internet a página usa as fontes do sistema.
 
@@ -53,7 +53,9 @@ As animações não vêm de captura de vídeo. Cada exercício descreve o movime
 
 | Arquivo | Função |
 |---|---|
-| `src/manequim.js` | Constrói o boneco e o esqueleto por código |
+| `src/modelos.js` | Lista dos modelos e carregamento de cada um |
+| `src/manequim.js` | Constrói o manequim e o esqueleto por código |
+| `src/medidas.js` | Mede a superfície do corpo de cada modelo |
 | `src/rig.js` | Posa o avatar: IK de braços e pernas, pegada das mãos, dedos |
 | `src/ciclo.js` | Ritmo da repetição: ida, pausa, volta, pausa |
 | `src/equipamentos.js` | Barra, halter, banco, suporte e colchonete feitos com geometria simples |
@@ -96,6 +98,7 @@ index.html?ui=0&tema=dark&vista=lado#agachamento-livre
 | Parâmetro | Efeito |
 |---|---|
 | `#id` | Exercício exibido (`supino-reto`, `rosca-direta`, ...) |
+| `modelo=` | Modelo exibido: `manequim`, `homem` ou `mulher` |
 | `ui=0` | Esconde a ficha de texto e deixa só a animação e os controles |
 | `tema=dark` ou `tema=light` | Força o tema |
 | `vista=` | Ângulo inicial da câmera (`perspectiva`, `lado`, ...) |
@@ -103,14 +106,24 @@ index.html?ui=0&tema=dark&vista=lado#agachamento-livre
 | `t=0.4` | Começa nesse ponto da repetição (0 a 1) |
 | `cam=x,y,z` e `alvo=x,y,z` | Câmera livre |
 
-## Avatar
+## Modelos
 
-O manequim é do próprio projeto: o `src/manequim.js` monta o boneco por código, com peças simples e um esqueleto articulado. Não há arquivo 3D de terceiros nem licença para conferir. Proporções, espessuras e dedos estão no começo desse arquivo, e as cores vêm do tema da página.
+A chave "Modelo" na página alterna entre três opções. A escolha fica guardada no navegador e também pode vir pela URL (`?modelo=homem`).
 
-Se um dia vocês tiverem um personagem próprio em GLB, dá para usá-lo sem mudar os exercícios. Ele precisa ter os ossos com os nomes do padrão Mixamo (Hips, Spine, LeftArm...) e estar em pose T. Basta apontar para o arquivo no `index.html`:
+| Modelo | Origem | Tamanho |
+|---|---|---|
+| Manequim | Gerado por código em `src/manequim.js`. Abre na hora, sem download | 0 |
+| Homem | `assets/modelos/homem.glb` | 1,8 MB |
+| Mulher | `assets/modelos/mulher.glb` | 2,7 MB |
 
-```html
-<meta name="avatar" content="./caminho/do/personagem.glb">
-```
+O homem e a mulher vêm da biblioteca Microsoft Rocketbox, de licença MIT, que permite uso comercial e redistribuição desde que o aviso de licença acompanhe os arquivos. O aviso e a lista do que foi alterado estão em `assets/modelos/LICENCA.md`; mantenha esse arquivo junto dos modelos.
 
-As distâncias da superfície do corpo (costas, peito, trapézio, abdômen) ficam em `MEDIDAS_MANEQUIM`; um personagem com outro corpo pode precisar de ajuste nelas.
+Os dois só são baixados quando escolhidos. Com a página aberta direto do disco (`file://`) o navegador não deixa carregá-los, e ela mostra o manequim.
+
+### Acrescentar outro personagem
+
+1. Exporte o personagem em GLB, de pé na origem, olhando para +Z, em metros.
+2. Os ossos precisam ter os nomes do padrão Mixamo: Hips, Spine, Spine1, Spine2, Neck, Head, LeftShoulder, LeftArm, LeftForeArm, LeftHand, LeftUpLeg, LeftLeg, LeftFoot, LeftToeBase e os dedos (LeftHandThumb1 a 3, LeftHandIndex1 a 3, Middle, Ring, Pinky), mais os equivalentes Right. A pose de repouso pode ser em T ou em A.
+3. Inclua uma linha em `MODELOS`, no `src/modelos.js`.
+
+Não é preciso ajustar os exercícios: o `src/medidas.js` mede o corpo de cada modelo ao carregar (costas, peito, trapézio, abdômen, rosto) e os exercícios usam essas medidas para encostar banco e barra.

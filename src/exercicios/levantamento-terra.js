@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { criarCiclo } from '../ciclo.js';
 import { criarBarra } from '../equipamentos.js';
 import { PEGADA as MAO } from '../rig.js';
-import { v, lerp, osso, pesNoChao, posicionarTronco, vistasEmPe } from './comum.js';
+import { v, lerp, osso, pesNoChao, posicionarTronco, vistasEmPe, zDosPes } from './comum.js';
 
 const RAIO_ANILHA = 0.225; // com a anilha no chão, o eixo da barra fica nessa altura
 const PEGADA = 0.25; // mãos por fora dos joelhos
@@ -37,7 +37,7 @@ function postura(rig, p, yQuadrilBaixo) {
 function pontoDaBarra(rig, lado, p) {
   const ombro = rig.posicaoMundo(osso(lado, 'Arm'));
   const alcance = rig.alcance('braco', lado) * 0.985;
-  const zPulso = lerp(0.1, 0.145, p) - MAO.palma * mao.palma.z; // a barra sobe rente às pernas
+  const zPulso = zDosPes(rig) + lerp(0.1, 0.145, p) - MAO.palma * mao.palma.z; // a barra sobe rente às pernas
   const dx = PEGADA - Math.abs(ombro.x);
   const dz = zPulso - ombro.z;
   const yPulso = ombro.y - Math.sqrt(Math.max(0, alcance * alcance - dx * dx - dz * dz));

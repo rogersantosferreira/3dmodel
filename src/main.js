@@ -1,14 +1,15 @@
-// Liga a cena 3D, o avatar, os exercícios e os controles da página.
+// Liga a cena 3D, o modelo, os exercícios e os controles da página.
 
 import * as THREE from 'three';
 import { criarCena, materiaisDestaque } from './cena.js';
-import { Rig } from './rig.js';
-import { criarManequim } from './manequim.js';
+import { MODELOS, obterModelo } from './modelos.js';
 import { exercicios } from './exercicios/indice.js';
 
 const $ = (id) => document.getElementById(id);
+const CHAVE_MODELO = 'exercicios3d.modelo';
 
 // Parâmetros opcionais da URL, úteis para embutir em um app:
+//   ?modelo=homem  modelo exibido: manequim, homem ou mulher
 //   ?t=0.4   começa nesse ponto da repetição (0 a 1)
 //   ?pausa=1 começa pausado
 //   ?vista=lado  ângulo inicial da câmera
@@ -19,6 +20,7 @@ const params = new URLSearchParams(location.search);
 const estado = {
   exercicio: null,
   montagem: null,
+  modelo: null, // id do modelo em cena
   t: THREE.MathUtils.clamp(Number(params.get('t')) || 0, 0, 0.999),
   tocando: params.get('pausa') !== '1' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   velocidade: 1,
@@ -30,6 +32,7 @@ if (['dark', 'light'].includes(params.get('tema'))) document.documentElement.dat
 
 let palco3d;
 let rig;
+let materiais; // usados pelo manequim
 
 function texto(tag, conteudo, classe) {
   const el = document.createElement(tag);
@@ -43,6 +46,18 @@ function avisar(mensagem) {
   aviso.textContent = mensagem;
   aviso.hidden = !mensagem;
 }
+
+function lembrar(chave, valor) {
+  try {
+    if (valor === undefined) return localStorage.getItem(chave);
+    localStorage.setItem(chave, valor);
+  } catch {
+    // armazenamento indisponível: a escolha só não fica guardada
+  }
+  return null;
+}
+
+// ---------- Exercício ----------
 
 function irParaExercicio(id) {
   if (location.hash.slice(1) === id) escolher(id);
@@ -75,21 +90,28 @@ function montarLista() {
   $('proximo').addEventListener('click', () => vizinho(1));
 }
 
-function escolher(id) {
-  const ex = exercicios.find((e) => e.id === id) ?? exercicios[0];
+/** Monta os equipamentos do exercício atual para o modelo atual. */
+function montarCena() {
   if (estado.montagem) {
     palco3d.cena.remove(estado.montagem.grupo);
     estado.montagem.grupo.traverse((o) => o.geometry?.dispose());
   }
-  estado.exercicio = ex;
-  estado.montagem = ex.montar(rig);
+  rig.reiniciar();
+  estado.montagem = estado.exercicio.montar(rig);
   palco3d.cena.add(estado.montagem.grupo);
+  atualizarPose();
+}
+
+function escolher(id) {
+  const ex = exercicios.find((e) => e.id === id) ?? exercicios[0];
+  estado.exercicio = ex;
 
   $('nome').textContent = ex.nome;
   $('grupo').textContent = ex.grupo;
+  $('exercicio').value = ex.id;
+  $('posicao').textContent = `${exercicios.indexOf(ex) + 1} de ${exercicios.length}`;
 
-  const musculos = $('musculos');
-  musculos.replaceChildren(
+  $('musculos').replaceChildren(
     ...ex.musculos.primarios.map((m) => texto('li', m, 'chip principal')),
     ...ex.musculos.secundarios.map((m) => texto('li', m, 'chip')),
   );
@@ -97,8 +119,7 @@ function escolher(id) {
   $('atencao').replaceChildren(...ex.atencao.map((p) => texto('li', p)));
 
   // marcas das fases na linha do tempo
-  const marcas = $('marcas');
-  marcas.replaceChildren(
+  $('marcas').replaceChildren(
     ...ex.ciclo.fases.map((f) => {
       const marca = texto('span', '', `marca ${f.id}`);
       marca.style.left = `${f.inicio * 100}%`;
@@ -108,8 +129,7 @@ function escolher(id) {
     }),
   );
 
-  const vistas = $('vistas');
-  vistas.replaceChildren(
+  $('vistas').replaceChildren(
     ...ex.vistas.map((vista) => {
       const botao = texto('button', vista.nome);
       botao.type = 'button';
@@ -119,17 +139,15 @@ function escolher(id) {
     }),
   );
 
-  $('exercicio').value = ex.id;
-  $('posicao').textContent = `${exercicios.indexOf(ex) + 1} de ${exercicios.length}`;
+  montarCena();
 
   const inicial = ex.vistas.find((x) => x.id === params.get('vista')) ?? ex.vistas[0];
   mudarVista(inicial.id, false);
   if (params.get('cam')) {
     // câmera livre: ?cam=x,y,z&alvo=x,y,z
-    const numeros = (texto) => texto.split(',').map(Number);
+    const numeros = (lista) => lista.split(',').map(Number);
     palco3d.cameraLivre(numeros(params.get('cam')), numeros(params.get('alvo') ?? ex.alvo.join(',')));
   }
-  atualizarPose();
 }
 
 function mudarVista(id, animar = true) {
@@ -149,6 +167,60 @@ function atualizarPose() {
   if (!estado.arrastando) $('tempo').value = String(Math.round(estado.t * 1000));
   $('tempo').style.setProperty('--progresso', `${estado.t * 100}%`);
 }
+
+// ---------- Modelo ----------
+
+function montarModelos() {
+  $('modelos').replaceChildren(
+    ...MODELOS.map((m) => {
+      const botao = texto('button', m.nome);
+      botao.type = 'button';
+      botao.dataset.modelo = m.id;
+      botao.setAttribute('aria-pressed', 'false');
+      botao.addEventListener('click', () => trocarModelo(m.id));
+      return botao;
+    }),
+  );
+}
+
+/** Troca o modelo em cena. Devolve false se ele não pôde ser carregado. */
+async function trocarModelo(id) {
+  if (id === estado.modelo) return true;
+  const botoes = [...$('modelos').children];
+  const nota = $('nota-modelo');
+  const escolhido = MODELOS.find((m) => m.id === id);
+  nota.textContent = escolhido?.arquivo ? `Carregando ${escolhido.nome.toLowerCase()}…` : '';
+  for (const b of botoes) b.disabled = true;
+
+  let novo;
+  try {
+    novo = await obterModelo(id, materiais);
+  } catch (erro) {
+    console.error(erro);
+    nota.textContent =
+      location.protocol === 'file:'
+        ? 'Este modelo só carrega com a página em um servidor (npm start ou hospedada). Aberta direto do disco, ela mostra o manequim.'
+        : 'Não foi possível carregar este modelo. Confira a conexão e tente de novo.';
+    for (const b of botoes) b.disabled = false;
+    return false;
+  }
+
+  if (rig) palco3d.cena.remove(rig.modelo);
+  rig = novo;
+  rig.reiniciar();
+  palco3d.cena.add(rig.modelo);
+  estado.modelo = id;
+  lembrar(CHAVE_MODELO, id);
+  nota.textContent = '';
+  for (const b of botoes) {
+    b.disabled = false;
+    b.setAttribute('aria-pressed', b.dataset.modelo === id ? 'true' : 'false');
+  }
+  if (estado.exercicio) montarCena();
+  return true;
+}
+
+// ---------- Reprodução ----------
 
 function tocar(sim) {
   estado.tocando = sim;
@@ -177,7 +249,7 @@ function ligarControles() {
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return;
+    if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
     if (e.code === 'Space') {
       e.preventDefault();
       tocar(!estado.tocando);
@@ -187,28 +259,8 @@ function ligarControles() {
   window.addEventListener('hashchange', () => escolher(location.hash.slice(1)));
 }
 
-/**
- * Opcional: troca o manequim por um personagem seu em GLB, com esqueleto no padrão
- * Mixamo e em pose T. Basta pôr no index.html: <meta name="avatar" content="caminho/do/arquivo.glb">
- */
-async function carregarAvatarProprio() {
-  const endereco = document.querySelector('meta[name="avatar"]')?.content;
-  if (!endereco) return null;
-  try {
-    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-    const gltf = await new GLTFLoader().loadAsync(endereco);
-    gltf.scene.traverse((o) => {
-      if (!o.isMesh) return;
-      o.castShadow = true;
-      o.receiveShadow = true;
-      o.frustumCulled = false; // a pose muda muito em relação à pose de repouso
-    });
-    return gltf.scene;
-  } catch (erro) {
-    console.error('Não foi possível carregar o avatar em', endereco, erro);
-    return null; // segue com o manequim
-  }
-}
+// Acesso para quem embute a página ou quer inspecionar pelo console do navegador.
+window.visualizador = { estado, modelos: MODELOS, exercicios, trocarModelo, rig: () => rig };
 
 async function iniciar() {
   try {
@@ -220,17 +272,28 @@ async function iniciar() {
   }
 
   // Manequim neutro: corpo cinza-claro e articulações na cor de destaque do tema.
-  const corpo = new THREE.MeshStandardMaterial({ color: 0xd5dbe2, roughness: 0.6, metalness: 0.05 });
-  const articulacao = new THREE.MeshStandardMaterial({ color: 0x0d7a8c, roughness: 0.45, metalness: 0.05 });
-  materiaisDestaque.add(articulacao);
-  const avatar = (await carregarAvatarProprio()) ?? criarManequim({ corpo, articulacao });
-  palco3d.cena.add(avatar);
+  materiais = {
+    corpo: new THREE.MeshStandardMaterial({ color: 0xd5dbe2, roughness: 0.6, metalness: 0.05 }),
+    articulacao: new THREE.MeshStandardMaterial({ color: 0x0d7a8c, roughness: 0.45, metalness: 0.05 }),
+  };
+  materiaisDestaque.add(materiais.articulacao);
   palco3d.aplicarTema();
-  rig = new Rig(avatar);
 
   montarLista();
+  montarModelos();
   ligarControles();
   tocar(estado.tocando);
+
+  // Modelo inicial: o da URL, depois o último escolhido, depois o manequim (que não precisa de download).
+  const pedido = [params.get('modelo'), lembrar(CHAVE_MODELO)].find((id) => MODELOS.some((m) => m.id === id));
+  if (!pedido) {
+    await trocarModelo('manequim');
+  } else if (!(await trocarModelo(pedido))) {
+    const motivo = $('nota-modelo').textContent; // mantém na tela por que o modelo pedido não veio
+    await trocarModelo('manequim');
+    $('nota-modelo').textContent = motivo;
+  }
+
   escolher(location.hash.slice(1));
   avisar('');
   document.body.classList.add('pronto');

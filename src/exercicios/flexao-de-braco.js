@@ -6,10 +6,8 @@ import { criarCiclo } from '../ciclo.js';
 import { criarColchonete } from '../equipamentos.js';
 import { v, lerp, X, osso } from './comum.js';
 
-const MAOS = { x: 0.27, y: 0.03 }; // pulsos apoiados no chão
-const OMBRO_ALTO = 0.56;
-const OMBRO_BAIXO = 0.2;
-const ALTURA_APOIO_PE = 0.022; // altura da articulação dos dedos do pé apoiada no chão
+const ABERTURA_MAOS = 0.085; // cada mão fica este tanto para fora do ombro
+const ALTURA_PULSO = 0.03; // pulso com a palma apoiada no chão
 
 // Palma no chão, dedos apontando para a frente.
 const mao = { dedos: v(0, 0, 1), palma: v(0, -1, 0) };
@@ -64,19 +62,24 @@ export default {
     const ombro = rig._pos('LeftArm');
     const a = ombro.y - apoio.y; // ao longo do corpo
     const b = apoio.z - ombro.z; // para as costas
-    const altura = lerp(OMBRO_ALTO, OMBRO_BAIXO, p) - ALTURA_APOIO_PE;
+    // embaixo, o peito fica a poucos centímetros do chão
+    const ombroBaixo = rig.medidas.peito - ombro.z + 0.05;
+    // em cima, os braços ficam quase estendidos, seja qual for o comprimento deles
+    const alcance = rig.alcance('braco', 1) * 0.97;
+    const ombroAlto = ALTURA_PULSO + Math.sqrt(alcance * alcance - ABERTURA_MAOS * ABERTURA_MAOS - 0.03 * 0.03);
+    const altura = lerp(ombroAlto, ombroBaixo, p) - apoio.y;
     const inclinacao = Math.asin(altura / Math.hypot(a, b)) - Math.atan2(b, a);
 
     // Gira o corpo de bruços e encaixa a ponta dos pés no chão.
     const giro = new THREE.Quaternion().setFromAxisAngle(X, Math.PI / 2 - inclinacao);
-    const raiz = v(0, ALTURA_APOIO_PE, 0).sub(v(0, apoio.y, apoio.z).applyQuaternion(giro));
+    const raiz = v(0, apoio.y, 0).sub(v(0, apoio.y, apoio.z).applyQuaternion(giro));
     rig.raiz(raiz, giro);
 
     rig.girar('Neck', X, -0.2); // olhar um pouco à frente das mãos
     rig.girar('Head', X, -0.15);
     for (const lado of [1, -1]) {
       rig.girar(osso(lado, 'ToeBase'), X, -(Math.PI / 2 - inclinacao) * 0.95); // dedos dos pés dobrados no chão
-      const pulso = v(lado * MAOS.x, MAOS.y, a * 0.95); // mãos um pouco atrás da linha dos ombros
+      const pulso = v(lado * (ombro.x + ABERTURA_MAOS), ALTURA_PULSO, a * 0.95); // mãos um pouco atrás da linha dos ombros
       rig.ikBraco(lado, pulso, v(lado * 0.75, 0.25, -1), mao);
     }
   },

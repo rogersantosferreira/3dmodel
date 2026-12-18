@@ -37,24 +37,12 @@ const DEDOS = [
 const POLEGAR = { base: [0.024, -0.006, 0.034], direcao: [0.55, -0.12, 0.8], falanges: [0.042, 0.03, 0.025], raio: 0.0105 };
 
 /**
- * Distâncias da superfície do corpo que os exercícios usam para encostar
- * equipamentos (banco nas costas, barra no peito, barra nos trapézios...).
- */
-export const MEDIDAS_MANEQUIM = {
-  costas: 0.111, // da coluna até a superfície das costas
-  peito: 0.122, // da coluna até a frente do peito, onde a barra toca no supino
-  trapezio: [0, 0.14, -0.093], // apoio da barra no agachamento, a partir do osso Spine2
-  abdomen: [0, -0.06, 0.119], // onde a barra encosta na remada, a partir do osso Spine1
-};
-
-/**
  * @param {{corpo: THREE.Material, articulacao: THREE.Material}} materiais
- * @returns {THREE.Group} o manequim; `userData.medidas` leva as MEDIDAS_MANEQUIM
+ * @returns {THREE.Group} o manequim
  */
 export function criarManequim({ corpo, articulacao }) {
   const raiz = new THREE.Group();
   raiz.name = 'manequim';
-  raiz.userData.medidas = MEDIDAS_MANEQUIM;
 
   function osso(nome, pai, x, y, z) {
     const b = new THREE.Bone();

@@ -1,7 +1,8 @@
 // Gera a versão estática do visualizador na pasta dist/.
 //
-//   npm run build        -> dist/index.html + dist/app.js  (para hospedar: GitHub Pages, Netlify, etc.)
-//   npm run build:unico  -> dist/visualizador.html, um arquivo só com tudo dentro (abre com dois cliques)
+//   npm run build        -> dist/index.html + dist/app.js + dist/assets/  (para hospedar: GitHub Pages, Netlify, etc.)
+//   npm run build:unico  -> dist/visualizador.html, um arquivo só (abre com dois cliques; só o manequim,
+//                           porque os modelos homem e mulher são arquivos à parte)
 //
 // Nos dois casos o three.js entra no pacote: a página não depende mais do CDN.
 
@@ -46,7 +47,13 @@ if (unico) {
   html = semMapa.replace(ENTRADA, '<script src="./app.js"></script>');
   await fs.writeFile(path.join(dist, 'index.html'), html);
   await fs.writeFile(path.join(dist, 'app.js'), codigo);
+  // modelos 3D (homem, mulher) e a licença deles
+  await fs.cp(path.join(raiz, 'assets'), path.join(dist, 'assets'), { recursive: true });
   console.log(`dist/index.html  ${kb(Buffer.byteLength(html))}`);
   console.log(`dist/app.js      ${kb(Buffer.byteLength(codigo))}`);
+  for (const nome of await fs.readdir(path.join(dist, 'assets', 'modelos'))) {
+    const { size } = await fs.stat(path.join(dist, 'assets', 'modelos', nome));
+    console.log(`dist/assets/modelos/${nome}  ${kb(size)}`);
+  }
   console.log('Pronto para hospedar: publique o conteúdo de dist/.');
 }

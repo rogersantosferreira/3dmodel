@@ -67,7 +67,8 @@ export default {
     const zTopo = ombro.z + 0.03;
     const yTopo = ombro.y + Math.sqrt(alcance * alcance - lateral * lateral - 0.03 * 0.03) + PULSO_ABAIXO_DA_BARRA;
     // sobe reto na frente do rosto e só então recua para cima dos ombros
-    const barra = v(0, lerp(ombro.y + 0.04, yTopo, p), lerp(0.16, zTopo, degrau(p, 0.4, 0.95)));
+    const zRosto = rig.medidas.rosto + 0.04 + rig.posicaoMundo('Hips').z - rig._pos('Hips').z;
+    const barra = v(0, lerp(ombro.y + 0.04, yTopo, p), lerp(zRosto, zTopo, degrau(p, 0.4, 0.95)));
     cena.barra.position.copy(barra);
 
     for (const lado of [1, -1]) {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Exercícios em 3D</title>
-<meta name="claude:search" content="Visualizador 3D de exercícios de musculação. Um avatar demonstra nove exercícios em animações que se repetem, entre eles supino reto, agachamento livre, levantamento terra, remada curvada, desenvolvimento, rosca direta e flexão de braço. A pessoa escolhe o exercício em uma lista agrupada por grupo muscular, gira e aproxima a câmera, pausa, muda a velocidade, percorre a repetição na linha do tempo e lê o passo a passo ao lado. Também serve como demonstração de execução de exercício ou guia de treino animado.">
+<meta name="claude:search" content="Visualizador 3D de exercícios de musculação. Um modelo 3D demonstra nove exercícios em animações que se repetem, entre eles supino reto, agachamento livre, levantamento terra, remada curvada, desenvolvimento, rosca direta e flexão de braço. A pessoa escolhe o exercício em uma lista agrupada por grupo muscular e o modelo (manequim, homem ou mulher), gira e aproxima a câmera, pausa, muda a velocidade, percorre a repetição na linha do tempo e lê o passo a passo ao lado. Também serve como demonstração de execução de exercício ou guia de treino animado.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
@@ -195,6 +195,9 @@ h1 {
   color: var(--suave);
 }
 .segmentos button:hover { color: var(--tinta); }
+.segmentos button:disabled { opacity: 0.55; cursor: progress; }
+.segmentos.largo { display: flex; }
+.segmentos.largo button { flex: 1; min-height: 38px; }
 .segmentos button[aria-pressed="true"] {
   background: var(--destaque);
   color: var(--sobre-destaque);
@@ -331,6 +334,7 @@ h2 {
   font-weight: 500;
 }
 .legenda { margin: 0; font-size: 13px; color: var(--suave); }
+.legenda:empty { display: none; }
 
 .passos, .atencao { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .passos { counter-reset: passo; }
@@ -418,6 +422,11 @@ body.sem-painel .painel { display: none; }
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
         </button>
       </div>
+    </section>
+    <section>
+      <h2 id="titulo-modelo">Modelo</h2>
+      <div class="segmentos largo" id="modelos" role="group" aria-labelledby="titulo-modelo"></div>
+      <p class="legenda" id="nota-modelo" aria-live="polite"></p>
     </section>
     <section>
       <h2>Músculos trabalhados</h2>

@@ -18,8 +18,14 @@ export const osso = (lado, nome) => (lado > 0 ? 'Left' : 'Right') + nome;
 
 // ---------- De pé ----------
 
+/**
+ * Quanto o corpo fica à frente ou atrás da origem. Cada avatar tem os tornozelos em um
+ * ponto diferente; somar isto às posições mantém o peso sobre os pés em todos eles.
+ */
+export const zDosPes = (rig) => rig._pos('LeftFoot').z + 0.02;
+
 /** Apoia os dois pés planos no chão, com os joelhos apontando para as pontas dos pés. */
-export function pesNoChao(rig, { afastamento = 0.15, abertura = 0.2, z = -0.02 } = {}) {
+export function pesNoChao(rig, { afastamento = 0.15, abertura = 0.2, z = rig._pos('LeftFoot').z } = {}) {
   for (const lado of [1, -1]) {
     rig.ikPerna(
       lado,
@@ -33,10 +39,11 @@ export function pesNoChao(rig, { afastamento = 0.15, abertura = 0.2, z = -0.02 }
 /**
  * Coloca o quadril em um ponto e inclina o tronco à frente pela articulação do quadril.
  * @param {{quadril: THREE.Vector3, inclinacao: number, extensao?: number, olhar?: number}} opcoes
+ *   quadril: posição, com z medido a partir da linha dos pés (ver zDosPes)
  *   inclinacao: radianos à frente; extensao: abre o peito; olhar: quanto a cabeça compensa a inclinação
  */
 export function posicionarTronco(rig, { quadril, inclinacao, extensao = 0, olhar = 0.3 }) {
-  rig.moverQuadril(quadril);
+  rig.moverQuadril(v(quadril.x, quadril.y, quadril.z + zDosPes(rig)));
   rig.girar('Hips', X, inclinacao);
   rig.girar('Spine', X, -extensao);
   rig.girar('Spine1', X, -extensao);
@@ -61,23 +68,29 @@ export function vistasEmPe(altura = 1.85) {
 // ---------- Deitado no banco ----------
 
 const ALTURA_BANCO = 0.43;
-const DEITADO = new THREE.Quaternion().setFromAxisAngle(X, -Math.PI / 2);
 
 /**
- * Cria o banco e calcula onde o avatar deita: cabeça para -Z, pés para +Z,
- * linha dos ombros em z = 0.
+ * Cria o banco e calcula como o avatar deita nele: cabeça para -Z, pés para +Z,
+ * linha dos ombros em z = 0, com costas e glúteos encostados no estofado.
  */
 export function montarBanco(rig) {
-  const raiz = v(0, ALTURA_BANCO + rig.medidas.costas, rig._pos('LeftArm').y);
-  const zQuadril = raiz.z - rig._pos('Hips').y;
+  const m = rig.medidas;
+  // Cada corpo tem costas e glúteos em profundidades diferentes; esta inclinação encosta os dois.
+  const ajuste = clamp(Math.atan2(m.costas - m.gluteos, m.alturaCostas - m.alturaGluteos), -0.14, 0.14);
+  const giro = new THREE.Quaternion().setFromAxisAngle(X, -Math.PI / 2 + ajuste);
+  const deitado = (ponto) => ponto.clone().applyQuaternion(giro);
+  const raiz = v(0, ALTURA_BANCO - deitado(v(0, m.alturaCostas, -m.costas)).y, -deitado(rig._pos('LeftArm')).z);
+  /** Leva um ponto do avatar em pé para onde ele fica com o avatar deitado. */
+  const paraMundo = (ponto) => deitado(ponto).add(raiz);
+  const zQuadril = paraMundo(rig._pos('Hips')).z;
   const banco = criarBanco({ altura: ALTURA_BANCO, comprimento: 1.22 });
   banco.position.z = zQuadril + 0.16 - 0.61; // o banco termina logo depois dos glúteos
-  return { banco, raiz, zQuadril };
+  return { banco, raiz, giro, zQuadril, paraMundo };
 }
 
 /** Deita o avatar no banco, com leve arco torácico e os pés firmes no chão. */
 export function deitarNoBanco(rig, base, arco = 0) {
-  rig.raiz(base.raiz, DEITADO);
+  rig.raiz(base.raiz, base.giro);
   rig.girar('Spine1', X, -0.05);
   rig.girar('Spine2', X, -0.05 - arco);
   rig.girar('Neck', X, 0.06);

@@ -71,7 +71,8 @@ export default {
     const alcance = rig.alcance('braco', 1) * 0.975;
     const lateral = PEGADA - Math.abs(ombro.x);
     const yTopo = ombro.y + Math.sqrt(alcance * alcance - lateral * lateral) + PULSO_ABAIXO_DA_BARRA;
-    const yPeito = cena.base.raiz.y + rig.medidas.peito + RAIO_BARRA;
+    const esterno = v(0, rig._pos('LeftArm').y - Z_PEITO, rig.medidas.peito);
+    const yPeito = cena.base.paraMundo(esterno).y + RAIO_BARRA;
     const barra = v(0, lerp(yTopo, yPeito, s), lerp(0, Z_PEITO, Math.pow(s, 0.8)));
     cena.barra.position.copy(barra);
 
