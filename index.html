@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exercícios em 3D</title>
+<meta name="claude:search" content="Visualizador 3D de exercícios de musculação. Um avatar demonstra nove exercícios em animações que se repetem, entre eles supino reto, agachamento livre, levantamento terra, remada curvada, desenvolvimento, rosca direta e flexão de braço. A pessoa escolhe o exercício em uma lista agrupada por grupo muscular, gira e aproxima a câmera, pausa, muda a velocidade, percorre a repetição na linha do tempo e lê o passo a passo ao lado. Também serve como demonstração de execução de exercício ou guia de treino animado.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+:root {
+  /* Layout: palco 3D ocupa a tela, controles sobre a base do palco, ficha do exercício ao lado (embaixo no celular). */
+  --fundo: #e6ebf0;
+  --fundo-claro: #f7f9fb;
+  --painel: #ffffff;
+  --tinta: #15202b;
+  --suave: #566474;
+  --linha: #d2d9e1;
+  --destaque: #0d7a8c;
+  --sobre-destaque: #ffffff;
+  --piso: #dde3ea;
+  --cuidado: #a8480f;
+  --fonte-titulo: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --fonte-texto: "Barlow", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --fundo: #0e141a;
+    --fundo-claro: #1b2530;
+    --painel: #151d26;
+    --tinta: #e8edf2;
+    --suave: #96a4b3;
+    --linha: #2a3643;
+    --destaque: #4fb9c9;
+    --sobre-destaque: #06232a;
+    --piso: #25313e;
+    --cuidado: #f0a468;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --fundo: #0e141a;
+  --fundo-claro: #1b2530;
+  --painel: #151d26;
+  --tinta: #e8edf2;
+  --suave: #96a4b3;
+  --linha: #2a3643;
+  --destaque: #4fb9c9;
+  --sobre-destaque: #06232a;
+  --piso: #25313e;
+  --cuidado: #f0a468;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--fundo);
+  color: var(--tinta);
+  font: 400 16px/1.5 var(--fonte-texto);
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
+
+.app {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 372px);
+  height: 100%;
+}
+
+/* ---------- Palco 3D ---------- */
+.palco {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 38%, var(--fundo-claro), var(--fundo) 72%);
+}
+.palco canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.palco canvas:active { cursor: grabbing; }
+
+.cabecalho {
+  position: absolute;
+  top: 20px;
+  left: 24px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+}
+.grupo {
+  margin: 0;
+  font: 600 13px/1 var(--fonte-texto);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--destaque);
+}
+h1 {
+  margin: 0;
+  font: 700 clamp(30px, 4.4vw, 46px)/1 var(--fonte-titulo);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.fase {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 5px 12px 5px 10px;
+  border: 1px solid var(--linha);
+  border-radius: 999px;
+  background: var(--painel);
+  font: 500 14px/1.2 var(--fonte-texto);
+  font-variant-numeric: tabular-nums;
+}
+.fase::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--destaque);
+}
+
+.gesto {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  margin: 0;
+  max-width: 190px;
+  text-align: right;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--suave);
+  pointer-events: none;
+}
+
+.aviso {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+  color: var(--suave);
+  pointer-events: none;
+}
+.aviso[hidden] { display: none; }
+
+.controles {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.segmentos {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  background: var(--painel);
+}
+.segmentos button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font: 500 14px/1 var(--fonte-texto);
+  font-variant-numeric: tabular-nums;
+  color: var(--suave);
+}
+.segmentos button:hover { color: var(--tinta); }
+.segmentos button[aria-pressed="true"] {
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+}
+
+.transporte {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px 10px 10px;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--painel);
+}
+.tocar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+}
+.tocar svg { width: 20px; height: 20px; fill: currentColor; }
+.tocar .icone-tocar { display: none; }
+.tocar[data-estado="pausado"] .icone-tocar { display: block; }
+.tocar[data-estado="pausado"] .icone-pausar { display: none; }
+
+.tempo { position: relative; flex: 1; min-width: 0; padding-bottom: 12px; }
+.tempo input {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.tempo input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--destaque) var(--progresso, 0%), var(--linha) var(--progresso, 0%));
+}
+.tempo input::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--destaque) var(--progresso, 0%), var(--linha) var(--progresso, 0%));
+}
+.tempo input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border: 3px solid var(--painel);
+  border-radius: 50%;
+  background: var(--destaque);
+  box-shadow: 0 0 0 1px var(--destaque);
+}
+.tempo input::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 3px solid var(--painel);
+  border-radius: 50%;
+  background: var(--destaque);
+  box-shadow: 0 0 0 1px var(--destaque);
+}
+/* faixas das fases da repetição: ida e volta em destaque, pausas neutras */
+.marcas { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; }
+.marca { position: absolute; top: 0; height: 4px; border-radius: 2px; background: var(--linha); }
+.marca.ida, .marca.volta { background: var(--destaque); opacity: 0.55; }
+.marca + .marca { border-left: 2px solid var(--painel); }
+
+/* ---------- Ficha do exercício ---------- */
+.painel {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  min-height: 0;
+  padding: 24px;
+  overflow-y: auto;
+  border-left: 1px solid var(--linha);
+  background: var(--painel);
+}
+.painel section { display: flex; flex-direction: column; gap: 10px; }
+h2 {
+  margin: 0;
+  font: 600 13px/1 var(--fonte-texto);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--suave);
+}
+.posicao { margin-left: 6px; letter-spacing: 0.04em; font-weight: 500; font-variant-numeric: tabular-nums; }
+.escolha { display: flex; gap: 6px; }
+.escolha select {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  background: var(--painel);
+  color: var(--tinta);
+  font: 600 16px/1.2 var(--fonte-texto);
+  cursor: pointer;
+}
+.escolha select:hover, .passo:hover { border-color: var(--destaque); }
+.passo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  background: var(--painel);
+}
+.passo svg { width: 18px; height: 18px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.chip {
+  padding: 4px 10px;
+  border: 1px solid var(--linha);
+  border-radius: 999px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.chip.principal {
+  border-color: var(--destaque);
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+  font-weight: 500;
+}
+.legenda { margin: 0; font-size: 13px; color: var(--suave); }
+
+.passos, .atencao { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.passos { counter-reset: passo; }
+.passos li { position: relative; padding-left: 34px; max-width: 60ch; }
+.passos li::before {
+  counter-increment: passo;
+  content: counter(passo);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--fundo);
+  font: 600 13px/24px var(--fonte-texto);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.atencao li { padding-left: 14px; border-left: 3px solid var(--cuidado); max-width: 60ch; }
+
+body.sem-painel .app { grid-template-columns: minmax(0, 1fr); }
+body.sem-painel .painel { display: none; }
+
+@media (max-width: 820px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(360px, 62%) minmax(0, 1fr); }
+  body.sem-painel .app { grid-template-rows: minmax(0, 1fr); }
+  .painel { border-left: 0; border-top: 1px solid var(--linha); padding: 20px 16px; }
+  .cabecalho { top: 14px; left: 16px; right: 16px; }
+  .controles { left: 16px; right: 16px; bottom: 14px; }
+  .gesto { display: none; }
+  .segmentos button { padding: 0 10px; }
+}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div class="app">
+  <main class="palco" id="palco">
+    <header class="cabecalho">
+      <p class="grupo" id="grupo">Peito</p>
+      <h1 id="nome">Supino reto com barra</h1>
+      <p class="fase" aria-live="off"><span id="fase">Descida</span></p>
+    </header>
+    <p class="gesto">Arraste para girar. Role ou pince para aproximar.</p>
+    <p class="aviso" id="aviso">Carregando…</p>
+
+    <div class="controles">
+      <div class="linha">
+        <div class="segmentos" id="vistas" role="group" aria-label="Ângulo da câmera"></div>
+        <div class="segmentos" id="velocidades" role="group" aria-label="Velocidade da animação">
+          <button type="button" data-velocidade="0.5" aria-pressed="false">0,5×</button>
+          <button type="button" data-velocidade="1" aria-pressed="true">1×</button>
+          <button type="button" data-velocidade="1.5" aria-pressed="false">1,5×</button>
+        </div>
+      </div>
+      <div class="transporte">
+        <button type="button" class="tocar" id="tocar" data-estado="tocando" aria-label="Pausar">
+          <svg class="icone-pausar" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="4.5" height="14" rx="1"></rect><rect x="11.5" y="3" width="4.5" height="14" rx="1"></rect></svg>
+          <svg class="icone-tocar" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.6v12.8a1 1 0 0 0 1.5.86l10.6-6.4a1 1 0 0 0 0-1.72L7.5 2.74A1 1 0 0 0 6 3.6z"></path></svg>
+        </button>
+        <div class="tempo">
+          <input type="range" id="tempo" min="0" max="999" value="0" step="1" aria-label="Posição na repetição">
+          <div class="marcas" id="marcas" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="painel" aria-label="Ficha do exercício">
+    <section>
+      <h2><label for="exercicio">Exercício</label> <span class="posicao" id="posicao"></span></h2>
+      <div class="escolha">
+        <button type="button" class="passo" id="anterior" aria-label="Exercício anterior">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        </button>
+        <select id="exercicio"></select>
+        <button type="button" class="passo" id="proximo" aria-label="Próximo exercício">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        </button>
+      </div>
+    </section>
+    <section>
+      <h2>Músculos trabalhados</h2>
+      <ul class="chips" id="musculos"></ul>
+      <p class="legenda">Preenchido: músculo principal. Contorno: músculos que ajudam.</p>
+    </section>
+    <section>
+      <h2>Como fazer</h2>
+      <ol class="passos" id="passos"></ol>
+    </section>
+    <section>
+      <h2>Atenção</h2>
+      <ul class="atencao" id="atencao"></ul>
+    </section>
+  </aside>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

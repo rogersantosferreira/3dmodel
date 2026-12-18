@@ -1,0 +1,116 @@
+# Visualizador de exercícios em 3D
+
+Avatar 3D que demonstra exercícios de musculação. A pessoa escolhe o exercício, gira e aproxima a câmera, pausa, muda a velocidade e percorre a repetição pela linha do tempo.
+
+Exercícios incluídos: supino reto, flexão de braço, remada curvada, levantamento terra, agachamento livre, desenvolvimento, elevação lateral, rosca direta e tríceps testa.
+
+## Rodar em desenvolvimento
+
+```
+npm start
+```
+
+Abra http://localhost:5173. Nesse modo não é preciso instalar nada: o three.js vem do CDN indicado no `index.html`, então é preciso internet.
+
+Abrir o `index.html` da raiz com dois cliques não funciona, porque o navegador bloqueia módulos em `file://`. Para isso existe o build, abaixo: os arquivos gerados abrem direto do disco.
+
+## Build estático
+
+```
+npm install          # só na primeira vez
+npm run build        # gera dist/ para hospedar
+npm run preview      # confere o resultado em http://localhost:5173
+```
+
+| Comando | Saída | Uso |
+|---|---|---|
+| `npm run build` | `dist/index.html` e `dist/app.js` (cerca de 620 KB) | Hospedar em qualquer servidor estático |
+| `npm run build:unico` | `dist/visualizador.html` (cerca de 630 KB) | Um arquivo só, com tudo dentro. Abre com dois cliques e é simples de embutir em um app |
+
+Nos dois casos o three.js entra no pacote e a página deixa de depender do CDN. A única coisa que ainda vem de fora são as fontes do Google; sem internet a página usa as fontes do sistema.
+
+## Publicar no GitHub Pages
+
+O arquivo `.github/workflows/pages.yml` gera o build e publica a cada push na branch `main`.
+
+1. Crie um repositório vazio em https://github.com/new. No plano gratuito o GitHub Pages exige repositório público.
+2. Na pasta do projeto:
+   ```
+   git init -b main
+   git add .
+   git commit -m "Visualizador de exercícios em 3D"
+   git remote add origin https://github.com/SEU_USUARIO/SEU_REPOSITORIO.git
+   git push -u origin main
+   ```
+3. No repositório, abra Settings > Pages e, em "Build and deployment", escolha Source: **GitHub Actions**.
+4. Acompanhe na aba Actions. Ao terminar, o site fica em `https://SEU_USUARIO.github.io/SEU_REPOSITORIO/`.
+
+Daí em diante, cada `git push` atualiza o site.
+
+## Como a animação é feita
+
+As animações não vêm de captura de vídeo. Cada exercício descreve o movimento em código: por onde a barra passa e onde mãos e pés ficam apoiados. O `src/rig.js` calcula as rotações de ombros, cotovelos, quadris e joelhos por cinemática inversa. O resultado é limpo, sem tremor, e cada exercício ocupa poucos KB.
+
+| Arquivo | Função |
+|---|---|
+| `src/manequim.js` | Constrói o boneco e o esqueleto por código |
+| `src/rig.js` | Posa o avatar: IK de braços e pernas, pegada das mãos, dedos |
+| `src/ciclo.js` | Ritmo da repetição: ida, pausa, volta, pausa |
+| `src/equipamentos.js` | Barra, halter, banco, suporte e colchonete feitos com geometria simples |
+| `src/exercicios/` | Um arquivo por exercício, o `indice.js` com a lista e o `comum.js` com posturas reaproveitadas |
+| `src/cena.js` | Luzes, piso, câmera e controles de girar e aproximar |
+| `src/main.js` | Liga tudo à página |
+
+## Adicionar um exercício
+
+1. Copie o arquivo mais parecido em `src/exercicios/`:
+   - em pé com barra: `rosca-direta.js`, `desenvolvimento.js`, `agachamento-livre.js`
+   - tronco inclinado: `remada-curvada.js`, `levantamento-terra.js`
+   - com halteres: `elevacao-lateral.js`
+   - deitado no banco: `supino-reto.js`, `triceps-testa.js`
+   - no chão: `flexao-de-braco.js`
+2. Troque `id`, `nome`, `grupo`, `musculos`, `passos`, `atencao` e os tempos do `criarCiclo`.
+3. Em `montar`, crie os equipamentos. Em `posar(rig, t, cena)`, posicione o corpo para o instante `t` (0 a 1). `ciclo.progresso(t)` devolve 0 na posição inicial e 1 no fim da ida.
+4. Inclua o exercício em `src/exercicios/indice.js`.
+
+Funções mais usadas:
+
+| Função | O que faz |
+|---|---|
+| `posicionarTronco(rig, {quadril, inclinacao})` | Coloca o quadril e inclina o tronco à frente |
+| `pesNoChao(rig, {afastamento, abertura})` | Apoia os dois pés e resolve as pernas |
+| `rig.segurar(lado, ponto, polo, mao)` | Leva a mão até a barra, orienta a palma e fecha os dedos |
+| `rig.ikBraco` e `rig.ikPerna` | Posicionam um braço ou uma perna por um ponto de apoio |
+| `rig.girar(osso, eixo, angulo)` | Gira um osso (coluna, pescoço, ombro) |
+
+Convenções: medidas em metros, `+Y` para cima, `+Z` para a frente do avatar, `+X` é o lado esquerdo dele. `lado = 1` é o esquerdo, `lado = -1` o direito.
+
+## Embutir em um app
+
+Carregue a página em um WebView ou iframe. O exercício vai depois do `#` e as opções na query string:
+
+```
+index.html?ui=0&tema=dark&vista=lado#agachamento-livre
+```
+
+| Parâmetro | Efeito |
+|---|---|
+| `#id` | Exercício exibido (`supino-reto`, `rosca-direta`, ...) |
+| `ui=0` | Esconde a ficha de texto e deixa só a animação e os controles |
+| `tema=dark` ou `tema=light` | Força o tema |
+| `vista=` | Ângulo inicial da câmera (`perspectiva`, `lado`, ...) |
+| `pausa=1` | Começa pausado |
+| `t=0.4` | Começa nesse ponto da repetição (0 a 1) |
+| `cam=x,y,z` e `alvo=x,y,z` | Câmera livre |
+
+## Avatar
+
+O manequim é do próprio projeto: o `src/manequim.js` monta o boneco por código, com peças simples e um esqueleto articulado. Não há arquivo 3D de terceiros nem licença para conferir. Proporções, espessuras e dedos estão no começo desse arquivo, e as cores vêm do tema da página.
+
+Se um dia vocês tiverem um personagem próprio em GLB, dá para usá-lo sem mudar os exercícios. Ele precisa ter os ossos com os nomes do padrão Mixamo (Hips, Spine, LeftArm...) e estar em pose T. Basta apontar para o arquivo no `index.html`:
+
+```html
+<meta name="avatar" content="./caminho/do/personagem.glb">
+```
+
+As distâncias da superfície do corpo (costas, peito, trapézio, abdômen) ficam em `MEDIDAS_MANEQUIM`; um personagem com outro corpo pode precisar de ajuste nelas.

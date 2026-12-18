@@ -1,0 +1,17 @@
+{
+  "name": "visualizador-exercicios-3d",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Visualizador 3D interativo de exercícios de musculação",
+  "scripts": {
+    "start": "node servidor.mjs",
+    "build": "node build.mjs",
+    "build:unico": "node build.mjs --unico",
+    "preview": "node servidor.mjs dist"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "0.170.0"
+  }
+}

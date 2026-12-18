@@ -1,0 +1,69 @@
+// Rosca direta com barra. De pé, palmas para a frente; só os cotovelos dobram.
+
+import * as THREE from 'three';
+import { criarCiclo } from '../ciclo.js';
+import { criarBarra } from '../equipamentos.js';
+import { PEGADA as MAO } from '../rig.js';
+import { v, lerp, osso, pesNoChao, posicionarTronco, vistasEmPe } from './comum.js';
+
+const ciclo = criarCiclo(
+  { ida: 1.2, pausaFim: 0.3, volta: 1.6, pausaInicio: 0.4 },
+  { ida: 'Subida', pausaFim: 'Contração', volta: 'Descida', pausaInicio: 'Braços estendidos' },
+);
+
+export default {
+  id: 'rosca-direta',
+  nome: 'Rosca direta com barra',
+  grupo: 'Braços',
+  musculos: {
+    primarios: ['Bíceps braquial'],
+    secundarios: ['Braquial', 'Braquiorradial'],
+  },
+  passos: [
+    'Fique de pé, pés na largura do quadril, joelhos levemente soltos.',
+    'Segure a barra com as palmas para a frente, mãos na largura dos ombros.',
+    'Com os cotovelos junto ao corpo, dobre os braços e leve a barra até perto dos ombros.',
+    'Segure um instante no alto, apertando os bíceps.',
+    'Desça devagar até quase estender os braços.',
+  ],
+  atencao: [
+    'Os cotovelos ficam parados ao lado do tronco, sem ir para trás nem abrir.',
+    'Não balance o tronco para ajudar a subir a barra. Se precisar, reduza a carga.',
+    'Mantenha os punhos retos, alinhados com os antebraços.',
+  ],
+  ciclo,
+  ...vistasEmPe(1.85),
+
+  montar() {
+    const grupo = new THREE.Group();
+    const barra = criarBarra({ anilhas: [0.13] });
+    grupo.add(barra);
+    return { grupo, barra };
+  },
+
+  posar(rig, t, cena) {
+    const p = ciclo.progresso(t);
+
+    posicionarTronco(rig, { quadril: v(0, rig._pos('Hips').y - 0.015, 0.02), inclinacao: 0.02 });
+    pesNoChao(rig, { afastamento: 0.14, abertura: 0.18 });
+
+    // O antebraço gira em torno do cotovelo, que fica quase parado ao lado do tronco.
+    const flexao = lerp(0.3, 2.3, p);
+    const mao = {
+      dedos: v(0, -Math.cos(flexao), Math.sin(flexao)), // segue o antebraço
+      palma: v(0, Math.sin(flexao), Math.cos(flexao)),
+    };
+    for (const lado of [1, -1]) {
+      const { l1, l2 } = rig.comprimentos('braco', lado);
+      const ombro = rig.posicaoMundo(osso(lado, 'Arm'));
+      const braco = v(lado * 0.11, -1, lerp(0.16, 0.24, p)).normalize();
+      const cotovelo = ombro.clone().addScaledVector(braco, l1);
+      const ponto = cotovelo
+        .clone()
+        .addScaledVector(mao.dedos, l2 + MAO.dedos)
+        .addScaledVector(mao.palma, MAO.palma);
+      rig.segurar(lado, ponto, braco, mao);
+      cena.barra.position.set(0, ponto.y, ponto.z);
+    }
+  },
+};
