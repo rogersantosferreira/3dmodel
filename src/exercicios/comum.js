@@ -147,15 +147,33 @@ export function montarBanco(rig) {
   return { banco, raiz, giro, zQuadril, paraMundo };
 }
 
-/** Deita o avatar no banco, com leve arco torácico e os pés firmes no chão. */
+const ABERTURA_COXAS = 0.42; // coxas abertas para os lados (radianos)
+const RECUO_DOS_PES = 0.22; // canela inclinada: o pé fica um pouco atrás do joelho (radianos)
+
+/**
+ * Deita o avatar no banco, com leve arco torácico e os pés firmes no chão:
+ * coxas quase na horizontal, joelhos dobrados perto de 90° e pés apoiados inteiros.
+ */
 export function deitarNoBanco(rig, base, arco = 0) {
   rig.raiz(base.raiz, base.giro);
-  rig.girar('Spine1', X, -0.05);
-  rig.girar('Spine2', X, -0.05 - arco);
+  rig.girar('Spine1', X, -0.03);
+  rig.girar('Spine2', X, -0.03 - arco);
   respirar(rig);
   rig.girar('Neck', X, 0.06 + 0.008 * oscila(rig, 0.15, 6));
   for (const lado of [1, -1]) {
-    rig.ikPerna(lado, v(lado * 0.3, rig.alturaTornozelo, base.zQuadril + 0.64), v(lado * 0.35, 1, 0.5), lado * 0.3);
+    // O joelho fica na altura que a canela permite com o pé no chão; a coxa vai do quadril até ele.
+    const { l1, l2 } = rig.comprimentos('perna', lado);
+    const quadril = rig.posicaoMundo(osso(lado, 'UpLeg'));
+    const alturaJoelho = rig.alturaTornozelo + l2 * Math.cos(RECUO_DOS_PES);
+    const queda = clamp((quadril.y - alturaJoelho) / l1, -0.6, 0.9);
+    const alcance = l1 * Math.sqrt(1 - queda * queda);
+    const joelho = v(
+      quadril.x + lado * alcance * Math.sin(ABERTURA_COXAS),
+      quadril.y - l1 * queda,
+      quadril.z + alcance * Math.cos(ABERTURA_COXAS),
+    );
+    const tornozelo = v(joelho.x + lado * 0.03, rig.alturaTornozelo, joelho.z - l2 * Math.sin(RECUO_DOS_PES));
+    rig.ikPerna(lado, tornozelo, joelho.clone().sub(quadril), lado * 0.35);
   }
 }
 
