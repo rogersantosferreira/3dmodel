@@ -51,6 +51,8 @@ export class Rig {
     this.medidas = { ...MEDIDAS_PADRAO, ...medidas };
     this.ossos = new Map();
     this.repouso = new Map();
+    /** Funções chamadas por finalizar(), depois de cada pose (ossos auxiliares, músculos...). */
+    this.aoPosar = [];
 
     modelo.position.set(0, 0, 0);
     modelo.quaternion.identity();
@@ -100,6 +102,33 @@ export class Rig {
         eixoPontaPolegar: V().crossVectors(palma, dedos).normalize(),
       };
     }
+  }
+
+  /** Inclui no rig um osso criado depois (ex.: auxiliares da pele), já na posição de repouso. */
+  registrarOsso(osso) {
+    this.ossos.set(osso.name, osso);
+    this.repouso.set(osso, {
+      pos: osso.position.clone(),
+      quat: osso.quaternion.clone(),
+      posMundo: osso.getWorldPosition(V()),
+      quatMundo: osso.getWorldQuaternion(Q()),
+    });
+  }
+
+  /** Conclui a pose do quadro: chame depois de posicionar braços, pernas e tronco. */
+  finalizar() {
+    for (const funcao of this.aoPosar) funcao(this);
+  }
+
+  /**
+   * Sobe o ombro (clavícula e escápula). No corpo real, parte do movimento de erguer
+   * o braço vem daí: cerca de 1 grau do ombro para cada 2 do braço, acima de 30°.
+   * Chame antes de posicionar o braço.
+   * @param {1|-1} lado
+   * @param {number} angulo radianos; positivo sobe
+   */
+  elevarOmbro(lado, angulo) {
+    this.girar(lado > 0 ? 'LeftShoulder' : 'RightShoulder', new THREE.Vector3(0, 0, 1), lado * angulo);
   }
 
   osso(nome) {

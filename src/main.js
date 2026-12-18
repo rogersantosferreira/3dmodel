@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 const CHAVE_MODELO = 'exercicios3d.modelo';
 
 // Parâmetros opcionais da URL, úteis para embutir em um app:
-//   ?modelo=homem  modelo exibido: manequim, homem ou mulher
+//   ?modelo=homem  modelo exibido: manequim, homem, mulher ou musculos
 //   ?t=0.4   começa nesse ponto da repetição (0 a 1)
 //   ?pausa=1 começa pausado
 //   ?vista=lado  ângulo inicial da câmera
@@ -97,6 +97,7 @@ function montarCena() {
     estado.montagem.grupo.traverse((o) => o.geometry?.dispose());
   }
   rig.reiniciar();
+  rig.destacar?.(estado.exercicio.musculos); // no modelo muscular, pinta os músculos do exercício
   estado.montagem = estado.exercicio.montar(rig);
   palco3d.cena.add(estado.montagem.grupo);
   atualizarPose();
@@ -163,6 +164,7 @@ function atualizarPose() {
   const ex = estado.exercicio;
   rig.reiniciar();
   ex.posar(rig, estado.t, estado.montagem);
+  rig.finalizar();
   $('fase').textContent = ex.ciclo.fase(estado.t).nome;
   if (!estado.arrastando) $('tempo').value = String(Math.round(estado.t * 1000));
   $('tempo').style.setProperty('--progresso', `${estado.t * 100}%`);
@@ -210,6 +212,7 @@ async function trocarModelo(id) {
   rig.reiniciar();
   palco3d.cena.add(rig.modelo);
   estado.modelo = id;
+  document.body.classList.toggle('modelo-muscular', Boolean(rig.destacar));
   lembrar(CHAVE_MODELO, id);
   nota.textContent = '';
   for (const b of botoes) {

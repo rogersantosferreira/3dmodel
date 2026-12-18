@@ -37,12 +37,15 @@ const DEDOS = [
 const POLEGAR = { base: [0.024, -0.006, 0.034], direcao: [0.55, -0.12, 0.8], falanges: [0.042, 0.03, 0.025], raio: 0.0105 };
 
 /**
- * @param {{corpo: THREE.Material, articulacao: THREE.Material}} materiais
+ * @param {{corpo: THREE.Material, articulacao: THREE.Material, nucleo?: boolean}} opcoes
+ *   nucleo: versão fina, só a estrutura por baixo, para o modelo muscular vestir com músculos
  * @returns {THREE.Group} o manequim
  */
-export function criarManequim({ corpo, articulacao }) {
+export function criarManequim({ corpo, articulacao, nucleo = false }) {
   const raiz = new THREE.Group();
   raiz.name = 'manequim';
+  const fino = nucleo ? 0.5 : 1; // espessura de braços e pernas
+  const junta = nucleo ? 0.62 : 1; // tamanho das esferas das articulações
 
   function osso(nome, pai, x, y, z) {
     const b = new THREE.Bone();
@@ -89,10 +92,10 @@ export function criarManequim({ corpo, articulacao }) {
 
   // ---------- Tronco e cabeça ----------
   const quadril = osso('Hips', null, 0, P.quadril, 0);
-  bola(quadril, corpo, [0.175, 0.11, 0.115], 0, -0.01, 0);
+  bola(quadril, corpo, nucleo ? [0.126, 0.094, 0.083] : [0.175, 0.11, 0.115], 0, -0.01, 0);
 
   const coluna = osso('Spine', quadril, 0, P.coluna[0], 0);
-  bola(coluna, articulacao, [0.135, 0.105, 0.105], 0, 0.03, 0.004); // abdômen
+  bola(coluna, articulacao, nucleo ? [0.1, 0.105, 0.078] : [0.135, 0.105, 0.105], 0, 0.03, nucleo ? 0 : 0.004); // abdômen
 
   const coluna1 = osso('Spine1', coluna, 0, P.coluna[1], 0);
   const coluna2 = osso('Spine2', coluna1, 0, P.coluna[2], 0);
@@ -106,11 +109,12 @@ export function criarManequim({ corpo, articulacao }) {
   ).getPoints(28);
   for (const ponto of perfil) ponto.x = Math.max(0, ponto.x);
   const torax = pronto(new THREE.Mesh(new THREE.LatheGeometry(perfil, 36), corpo), coluna2);
-  torax.scale.z = 0.66;
-  torax.position.z = 0.01;
+  torax.scale.x = nucleo ? 0.82 : 1;
+  torax.scale.z = nucleo ? 0.5 : 0.66;
+  torax.position.z = nucleo ? 0 : 0.01;
 
   const pescoco = osso('Neck', coluna2, 0, P.pescoco, 0);
-  segmento(pescoco, articulacao, [0, -0.02, 0], [0, 0.09, 0.005], 0.054, 0.048);
+  segmento(pescoco, articulacao, [0, -0.02, 0], [0, 0.09, 0.005], nucleo ? 0.04 : 0.054, nucleo ? 0.038 : 0.048);
 
   const cabeca = osso('Head', pescoco, 0, P.cabeca, 0);
   bola(cabeca, corpo, [0.092, 0.118, 0.102], 0, 0.085, 0.008);
@@ -121,12 +125,12 @@ export function criarManequim({ corpo, articulacao }) {
   for (const [lado, s] of [['Left', 1], ['Right', -1]]) {
     const clavicula = osso(`${lado}Shoulder`, coluna2, s * P.clavicula.x, P.clavicula.y, 0);
     const braco = osso(`${lado}Arm`, clavicula, s * P.ombro, 0, 0);
-    bola(braco, articulacao, 0.066);
-    segmento(braco, corpo, [s * 0.03, 0, 0], [s * P.braco, 0, 0], 0.058, 0.045);
+    bola(braco, articulacao, 0.066 * junta);
+    segmento(braco, corpo, [s * 0.03, 0, 0], [s * P.braco, 0, 0], 0.058 * fino, 0.045 * fino);
 
     const antebraco = osso(`${lado}ForeArm`, braco, s * P.braco, 0, 0);
-    bola(antebraco, articulacao, 0.048);
-    segmento(antebraco, corpo, [s * 0.02, 0, 0], [s * P.antebraco, 0, 0], 0.046, 0.032);
+    bola(antebraco, articulacao, 0.048 * junta);
+    segmento(antebraco, corpo, [s * 0.02, 0, 0], [s * P.antebraco, 0, 0], 0.046 * fino, 0.032 * (nucleo ? 0.7 : 1));
 
     const mao = osso(`${lado}Hand`, antebraco, s * P.antebraco, 0, 0);
     bola(mao, articulacao, 0.033);
@@ -161,12 +165,12 @@ export function criarManequim({ corpo, articulacao }) {
     osso(`${lado}HandThumb4`, pai, posicao.x, posicao.y, posicao.z);
 
     const coxa = osso(`${lado}UpLeg`, quadril, s * P.bacia.x, P.bacia.y, 0);
-    bola(coxa, articulacao, 0.09);
-    segmento(coxa, corpo, [0, -0.02, 0], [0, -P.coxa, 0], 0.092, 0.064);
+    bola(coxa, articulacao, 0.09 * junta);
+    segmento(coxa, corpo, [0, -0.02, 0], [0, -P.coxa, 0], 0.092 * fino, 0.064 * fino);
 
     const canela = osso(`${lado}Leg`, coxa, 0, -P.coxa, 0);
-    bola(canela, articulacao, 0.065);
-    segmento(canela, corpo, [0, -0.02, 0], [0, -P.canela, 0], 0.062, 0.041);
+    bola(canela, articulacao, 0.065 * (nucleo ? 0.72 : 1));
+    segmento(canela, corpo, [0, -0.02, 0], [0, -P.canela, 0], 0.062 * fino, 0.041 * (nucleo ? 0.7 : 1));
 
     const pe = osso(`${lado}Foot`, canela, 0, -P.canela, 0);
     bola(pe, articulacao, 0.044);

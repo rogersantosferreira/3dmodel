@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { criarCiclo } from '../ciclo.js';
 import { criarBarra } from '../equipamentos.js';
 import { PEGADA as MAO } from '../rig.js';
-import { v, lerp, degrau, pesNoChao, posicionarTronco, vistasEmPe } from './comum.js';
+import { v, lerp, degrau, pesNoChao, posicionarTronco, ritmoDoOmbro, vistasEmPe } from './comum.js';
 
 const PEGADA = 0.27; // distância de cada mão até o centro da barra
 
@@ -60,6 +60,9 @@ export default {
       extensao: 0.03 * (1 - p),
     });
     pesNoChao(rig, { afastamento: 0.16, abertura: 0.2 });
+
+    // Os ombros sobem junto com os braços: quase nada com a barra no peito, bastante no alto.
+    for (const lado of [1, -1]) rig.elevarOmbro(lado, ritmoDoOmbro(lerp(0.75, 3.0, p)));
 
     const ombro = rig.posicaoMundo('LeftArm');
     const alcance = rig.alcance('braco', 1) * 0.975;

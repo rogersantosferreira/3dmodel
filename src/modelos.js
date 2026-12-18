@@ -9,11 +9,14 @@ import * as THREE from 'three';
 import { Rig } from './rig.js';
 import { criarManequim } from './manequim.js';
 import { medirCorpo } from './medidas.js';
+import { suavizarArticulacoes } from './pele.js';
+import { criarMusculos } from './musculos.js';
 
 export const MODELOS = [
   { id: 'manequim', nome: 'Manequim' },
   { id: 'homem', nome: 'Homem', arquivo: './assets/modelos/homem.glb' },
   { id: 'mulher', nome: 'Mulher', arquivo: './assets/modelos/mulher.glb' },
+  { id: 'musculos', nome: 'Músculos', musculos: true },
 ];
 
 const prontos = new Map(); // id -> Promise<Rig>
@@ -25,7 +28,12 @@ function endereco(modelo) {
 
 async function criar(modelo, materiais) {
   let objeto;
-  if (!modelo.arquivo) {
+  if (modelo.musculos) {
+    // estrutura fina, em tom de osso, que os músculos vão vestir
+    const osso = new THREE.MeshStandardMaterial({ color: 0xe9e3d6, roughness: 0.7, metalness: 0 });
+    const cartilagem = new THREE.MeshStandardMaterial({ color: 0xcfc7b8, roughness: 0.7, metalness: 0 });
+    objeto = criarManequim({ corpo: osso, articulacao: cartilagem, nucleo: true });
+  } else if (!modelo.arquivo) {
     objeto = criarManequim(materiais);
   } else {
     const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
@@ -40,7 +48,14 @@ async function criar(modelo, materiais) {
   }
   objeto.name = modelo.id;
   const rig = new Rig(objeto);
+  if (modelo.musculos) {
+    const musculos = criarMusculos(rig);
+    rig.aoPosar.push(musculos.atualizar);
+    rig.destacar = musculos.destacar;
+  }
   rig.medidas = medirCorpo(rig);
+  const atualizarPele = suavizarArticulacoes(rig); // só para modelos com pele
+  if (atualizarPele) rig.aoPosar.push(atualizarPele);
   return rig;
 }
 

@@ -1,6 +1,6 @@
 # Visualizador de exercícios em 3D
 
-Modelo 3D que demonstra exercícios de musculação. A pessoa escolhe o exercício e o modelo (manequim, homem ou mulher), gira e aproxima a câmera, pausa, muda a velocidade e percorre a repetição pela linha do tempo.
+Modelo 3D que demonstra exercícios de musculação. A pessoa escolhe o exercício e o modelo (manequim, homem, mulher ou músculos), gira e aproxima a câmera, pausa, muda a velocidade e percorre a repetição pela linha do tempo.
 
 Exercícios incluídos: supino reto, flexão de braço, remada curvada, levantamento terra, agachamento livre, desenvolvimento, elevação lateral, rosca direta e tríceps testa.
 
@@ -56,6 +56,8 @@ As animações não vêm de captura de vídeo. Cada exercício descreve o movime
 | `src/modelos.js` | Lista dos modelos e carregamento de cada um |
 | `src/manequim.js` | Constrói o manequim e o esqueleto por código |
 | `src/medidas.js` | Mede a superfície do corpo de cada modelo |
+| `src/musculos.js` | Catálogo de músculos do modelo muscular e o destaque dos trabalhados |
+| `src/pele.js` | Ossos auxiliares que preservam o volume da pele nas articulações |
 | `src/rig.js` | Posa o avatar: IK de braços e pernas, pegada das mãos, dedos |
 | `src/ciclo.js` | Ritmo da repetição: ida, pausa, volta, pausa |
 | `src/equipamentos.js` | Barra, halter, banco, suporte e colchonete feitos com geometria simples |
@@ -98,7 +100,7 @@ index.html?ui=0&tema=dark&vista=lado#agachamento-livre
 | Parâmetro | Efeito |
 |---|---|
 | `#id` | Exercício exibido (`supino-reto`, `rosca-direta`, ...) |
-| `modelo=` | Modelo exibido: `manequim`, `homem` ou `mulher` |
+| `modelo=` | Modelo exibido: `manequim`, `homem`, `mulher` ou `musculos` |
 | `ui=0` | Esconde a ficha de texto e deixa só a animação e os controles |
 | `tema=dark` ou `tema=light` | Força o tema |
 | `vista=` | Ângulo inicial da câmera (`perspectiva`, `lado`, ...) |
@@ -108,17 +110,28 @@ index.html?ui=0&tema=dark&vista=lado#agachamento-livre
 
 ## Modelos
 
-A chave "Modelo" na página alterna entre três opções. A escolha fica guardada no navegador e também pode vir pela URL (`?modelo=homem`).
+A chave "Modelo" na página alterna entre quatro opções. A escolha fica guardada no navegador e também pode vir pela URL (`?modelo=homem`).
 
 | Modelo | Origem | Tamanho |
 |---|---|---|
 | Manequim | Gerado por código em `src/manequim.js`. Abre na hora, sem download | 0 |
 | Homem | `assets/modelos/homem.glb` | 1,8 MB |
 | Mulher | `assets/modelos/mulher.glb` | 2,7 MB |
+| Músculos | Gerado por código em `src/musculos.js`, sobre uma versão fina do manequim | 0 |
 
 O homem e a mulher vêm da biblioteca Microsoft Rocketbox, de licença MIT, que permite uso comercial e redistribuição desde que o aviso de licença acompanhe os arquivos. O aviso e a lista do que foi alterado estão em `assets/modelos/LICENCA.md`; mantenha esse arquivo junto dos modelos.
 
-Os dois só são baixados quando escolhidos. Com a página aberta direto do disco (`file://`) o navegador não deixa carregá-los, e ela mostra o manequim.
+O homem e a mulher só são baixados quando escolhidos. Com a página aberta direto do disco (`file://`) o navegador não deixa carregá-los, e ela mostra o manequim.
+
+### Modelo muscular
+
+Mostra 35 músculos de cada lado do corpo, formados por feixes de fibras presos aos ossos. Os feixes são redesenhados a cada quadro: quando a articulação fecha, o músculo encurta e engrossa. Os músculos principais do exercício aparecem em vermelho forte e os que ajudam em vermelho claro, ambos translúcidos; músculos profundos (romboides, supraespinhal) aparecem através dos que os cobrem.
+
+O destaque vem dos nomes em `musculos.primarios` e `musculos.secundarios` de cada exercício. Os nomes aceitos são os do catálogo `MUSCULOS`, no `src/musculos.js`, mais alguns apelidos ("Tríceps", "Bíceps", "Trapézio", "Antebraços", "Abdômen"). Para acrescentar ou remodelar um músculo, edite esse catálogo: cada feixe tem origem, pontos de passagem e inserção, com o osso a que cada ponto fica preso.
+
+### Pele dos modelos realistas
+
+O `src/pele.js` cria, em cada ombro, cotovelo, quadril e joelho do homem e da mulher, um osso auxiliar que gira a metade do que o membro gira. Sem isso a pele "amassa" quando o braço sobe acima da cabeça. Nos exercícios com o braço erguido, `rig.elevarOmbro` faz a clavícula subir junto, como no corpo real.
 
 ### Acrescentar outro personagem
 

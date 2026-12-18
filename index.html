@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Exercícios em 3D</title>
-<meta name="claude:search" content="Visualizador 3D de exercícios de musculação. Um modelo 3D demonstra nove exercícios em animações que se repetem, entre eles supino reto, agachamento livre, levantamento terra, remada curvada, desenvolvimento, rosca direta e flexão de braço. A pessoa escolhe o exercício em uma lista agrupada por grupo muscular e o modelo (manequim, homem ou mulher), gira e aproxima a câmera, pausa, muda a velocidade, percorre a repetição na linha do tempo e lê o passo a passo ao lado. Também serve como demonstração de execução de exercício ou guia de treino animado.">
+<meta name="claude:search" content="Visualizador 3D de exercícios de musculação. Um modelo 3D demonstra nove exercícios em animações que se repetem, entre eles supino reto, agachamento livre, levantamento terra, remada curvada, desenvolvimento, rosca direta e flexão de braço. A pessoa escolhe o exercício em uma lista agrupada por grupo muscular e o modelo (manequim, homem, mulher ou músculos, que destaca em vermelho os músculos trabalhados), gira e aproxima a câmera, pausa, muda a velocidade, percorre a repetição na linha do tempo e lê o passo a passo ao lado. Também serve como guia de treino animado.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
@@ -21,6 +21,8 @@
   --sobre-destaque: #ffffff;
   --piso: #dde3ea;
   --cuidado: #a8480f;
+  --musculo: #d81b2c;
+  --musculo-ajuda: #f08a93;
   --fonte-titulo: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
   --fonte-texto: "Barlow", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   color-scheme: light;
@@ -335,6 +337,11 @@ h2 {
 }
 .legenda { margin: 0; font-size: 13px; color: var(--suave); }
 .legenda:empty { display: none; }
+.so-muscular { display: none; }
+/* Com o modelo muscular, as etiquetas usam as mesmas cores dos músculos em cena. */
+body.modelo-muscular .so-muscular { display: block; }
+body.modelo-muscular .chip.principal { border-color: var(--musculo); background: var(--musculo); color: #ffffff; }
+body.modelo-muscular .chip:not(.principal) { border-color: var(--musculo-ajuda); background: color-mix(in srgb, var(--musculo-ajuda) 22%, transparent); }
 
 .passos, .atencao { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .passos { counter-reset: passo; }
@@ -432,6 +439,7 @@ body.sem-painel .painel { display: none; }
       <h2>Músculos trabalhados</h2>
       <ul class="chips" id="musculos"></ul>
       <p class="legenda">Preenchido: músculo principal. Contorno: músculos que ajudam.</p>
+      <p class="legenda so-muscular">No modelo, os principais aparecem em vermelho forte e os que ajudam em vermelho claro.</p>
     </section>
     <section>
       <h2>Como fazer</h2>

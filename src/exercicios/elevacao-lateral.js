@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { criarCiclo } from '../ciclo.js';
 import { criarHalter } from '../equipamentos.js';
 import { PEGADA as MAO } from '../rig.js';
-import { v, lerp, osso, pesNoChao, posicionarTronco, vistasEmPe } from './comum.js';
+import { v, lerp, osso, pesNoChao, posicionarTronco, ritmoDoOmbro, vistasEmPe } from './comum.js';
 
 const PLANO = 0.3; // os braços sobem um pouco à frente da linha do corpo (plano da escápula)
 const EIXO_X = v(1, 0, 0);
@@ -52,6 +52,7 @@ export default {
 
     const abertura = lerp(0.2, 1.5, p); // ângulo do braço a partir da vertical
     for (const lado of [1, -1]) {
+      rig.elevarOmbro(lado, ritmoDoOmbro(abertura)); // o ombro acompanha o braço
       const ombro = rig.posicaoMundo(osso(lado, 'Arm'));
       const paraFora = v(lado * Math.cos(PLANO), 0, Math.sin(PLANO));
       const paraBaixo = v(0, -1, 0);

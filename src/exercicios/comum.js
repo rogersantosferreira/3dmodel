@@ -16,6 +16,14 @@ export function degrau(x, de, ate) {
 /** Nome do osso do lado pedido: osso(1, 'Arm') devolve 'LeftArm'. */
 export const osso = (lado, nome) => (lado > 0 ? 'Left' : 'Right') + nome;
 
+/**
+ * Quanto o ombro sobe para um braço erguido `elevacao` radianos a partir da posição
+ * pendurada (0 = braço para baixo, π/2 = horizontal, π = acima da cabeça).
+ */
+export function ritmoDoOmbro(elevacao) {
+  return clamp((elevacao - 0.5) / 2.6, 0, 1) * 0.56;
+}
+
 // ---------- De pé ----------
 
 /**
