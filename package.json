@@ -8,10 +8,13 @@
     "start": "node servidor.mjs",
     "build": "node build.mjs",
     "build:unico": "node build.mjs --unico",
-    "preview": "node servidor.mjs dist"
+    "preview": "node servidor.mjs dist",
+    "teste:colisoes": "node testes/colisoes.mjs",
+    "teste:movimento": "node testes/movimento.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
+    "puppeteer-core": "^26.3.0",
     "three": "0.170.0"
   }
 }

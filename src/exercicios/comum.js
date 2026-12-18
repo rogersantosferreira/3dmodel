@@ -77,6 +77,62 @@ export function respirar(rig) {
   for (const lado of [1, -1]) rig.elevarOmbro(lado, 0.03 * ar);
 }
 
+// ---------- Contato com as pernas ----------
+
+/**
+ * Até onde a frente de um segmento da perna avança (em z) na altura y. O segmento vai
+ * de `de` até `ate` (pontos com y e z) e `perfil` diz quanto a carne avança à frente
+ * do osso em cada trecho. Devolve -Infinity se o segmento não passa por essa altura.
+ * `joelho` diz qual ponta do segmento é o joelho ('de' ou 'ate'): ali a perna é arredondada.
+ */
+export function frenteDoSegmento(de, ate, perfil, y, joelho) {
+  const dy = ate.y - de.y, dz = ate.z - de.z;
+  const comprimento = Math.hypot(dy, dz) || 1;
+  // direção "para a frente" do segmento: perpendicular ao osso, do lado anterior
+  const ny = dz / comprimento, nz = -dy / comprimento;
+  const n = perfil.length - 1;
+  let frente = -Infinity;
+  let y0 = 0, z0 = 0;
+  for (let i = 0; i <= n; i++) {
+    const s = i / n;
+    const y1 = de.y + dy * s + ny * perfil[i];
+    const z1 = de.z + dz * s + nz * perfil[i];
+    if (i > 0 && (y - y0) * (y - y1) <= 0) {
+      const k = Math.abs(y1 - y0) < 1e-9 ? 0 : (y - y0) / (y1 - y0);
+      frente = Math.max(frente, z0 + (z1 - z0) * k);
+    }
+    y0 = y1;
+    z0 = z1;
+  }
+  // o joelho é arredondado e fica mais saliente quando dobra
+  if (joelho) {
+    const ponta = joelho === 'de' ? de : ate;
+    const raio = (joelho === 'de' ? perfil[0] : perfil[n]) * 1.15;
+    const h = y - ponta.y;
+    if (Math.abs(h) < raio) frente = Math.max(frente, ponta.z + Math.sqrt(raio * raio - h * h));
+  }
+  return frente;
+}
+
+/** Ponto mais à frente das duas pernas, na pose atual, na altura y. */
+export function frenteDasPernas(rig, y) {
+  let frente = -Infinity;
+  for (const lado of [1, -1]) {
+    const quadril = rig.posicaoMundo(osso(lado, 'UpLeg'));
+    const joelho = rig.posicaoMundo(osso(lado, 'Leg'));
+    const tornozelo = rig.posicaoMundo(osso(lado, 'Foot'));
+    frente = Math.max(
+      frente,
+      frenteDoSegmento(quadril, joelho, rig.medidas.frenteCoxa, y, 'ate'),
+      frenteDoSegmento(joelho, tornozelo, rig.medidas.frenteCanela, y, 'de'),
+    );
+  }
+  return frente;
+}
+
+/** Distância mínima entre o centro de uma barra e a superfície do corpo, sem atravessar a pele. */
+export const RENTE = 0.0145 + 0.011;
+
 // ---------- Barra ----------
 
 /**
@@ -159,7 +215,14 @@ export function deitarNoBanco(rig, base, arco = 0) {
   rig.girar('Spine1', X, -0.03);
   rig.girar('Spine2', X, -0.03 - arco);
   respirar(rig);
-  rig.girar('Neck', X, 0.06 + 0.008 * oscila(rig, 0.15, 6));
+  // A cabeça apoia no estofado: se a parte de trás dela ficaria afundada (cada modelo tem
+  // a cabeça em uma posição em relação às costas), o queixo desce o necessário.
+  const m = rig.medidas;
+  const cabeca = rig._pos('Head');
+  const nuca = rig.pontoDoOsso('Head', v(0, m.alturaNuca - cabeca.y, -m.nuca - cabeca.z));
+  const afunda = ALTURA_BANCO - 0.012 - nuca.y;
+  const alavanca = Math.max(0.08, m.alturaNuca - rig._pos('Neck').y);
+  rig.girar('Neck', X, 0.06 + clamp(afunda / alavanca, 0, 0.45) + 0.008 * oscila(rig, 0.15, 6));
   for (const lado of [1, -1]) {
     // O joelho fica na altura que a canela permite com o pé no chão; a coxa vai do quadril até ele.
     const { l1, l2 } = rig.comprimentos('perna', lado);

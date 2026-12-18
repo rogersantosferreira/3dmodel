@@ -16,7 +16,8 @@ import { criarRosto } from './vida.js';
 export const MODELOS = [
   { id: 'manequim', nome: 'Manequim' },
   { id: 'homem', nome: 'Homem', arquivo: './assets/modelos/homem.glb' },
-  { id: 'mulher', nome: 'Mulher', arquivo: './assets/modelos/mulher.glb' },
+  // coque: o rabo de cavalo original desce pelas costas e atravessaria a barra no agachamento
+  { id: 'mulher', nome: 'Mulher', arquivo: './assets/modelos/mulher.glb', coque: true },
   { id: 'musculos', nome: 'Músculos', musculos: true },
 ];
 
@@ -51,17 +52,78 @@ async function criar(modelo, materiais) {
   }
   objeto.name = modelo.id;
   const rig = new Rig(objeto);
+  if (modelo.coque) prenderCabelo(rig);
   if (modelo.musculos) {
     const musculos = criarMusculos(rig);
     rig.aoPosar.push(musculos.atualizar);
     rig.destacar = musculos.destacar;
   }
   rig.medidas = medirCorpo(rig);
+  if (modelo.musculos) {
+    // os músculos engrossam ao contrair: as pernas ocupam mais espaço do que em repouso
+    for (const perfil of ['frenteCoxa', 'frenteCanela']) rig.medidas[perfil] = rig.medidas[perfil].map((x) => x * 1.25);
+  }
   const atualizarRosto = criarRosto(rig); // só para modelos com ossos no rosto
   if (atualizarRosto) rig.aoPosar.push(atualizarRosto);
   const atualizarPele = suavizarArticulacoes(rig); // só para modelos com pele
   if (atualizarPele) rig.aoPosar.push(atualizarPele);
   return rig;
+}
+
+/**
+ * Recolhe em um coque o cabelo que desce abaixo da nuca. Cabelo solto não é simulado:
+ * ele atravessaria uma barra apoiada nos ombros.
+ */
+function prenderCabelo(rig) {
+  const cabeca = rig.osso('Head');
+  const nuca = rig._pos('Neck');
+  // o osso da cabeça fica na base do crânio: o coque vai bem acima dele, no alto e atrás
+  const centro = rig._pos('Head').add(new THREE.Vector3(0, 0.172, -0.088));
+  const limiteDaNuca = rig._pos('Head').z - 0.092;
+  rig.modelo.updateMatrixWorld(true);
+  const p = new THREE.Vector3();
+  // Os fios soltos são recortes com transparência, presos a vários ossos: valem todos os
+  // vértices dessas partes, seja qual for o osso.
+  const fios = new Map(); // atributo de posição -> vértices usados por partes de cabelo
+  rig.modelo.traverse((o) => {
+    if (!o.isSkinnedMesh || !(o.material.alphaTest > 0)) return;
+    const usados = fios.get(o.geometry.attributes.position) ?? new Set();
+    const indices = o.geometry.index?.array ?? [];
+    const { start, count } = o.geometry.drawRange.count === Infinity ? { start: 0, count: indices.length } : o.geometry.drawRange;
+    for (let i = start; i < start + count; i++) usados.add(indices[i]);
+    fios.set(o.geometry.attributes.position, usados);
+  });
+  const feitas = new Set();
+  rig.modelo.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const { position, skinIndex, skinWeight } = o.geometry.attributes;
+    if (feitas.has(position)) return; // as partes da malha compartilham os mesmos vértices
+    feitas.add(position);
+    const cabelo = fios.get(position);
+    // de coordenadas do mundo para as da malha, para vértices presos à cabeça
+    const i = o.skeleton.bones.indexOf(cabeca);
+    if (i < 0) return;
+    const paraMundo = new THREE.Matrix4().multiplyMatrices(cabeca.matrixWorld, o.skeleton.boneInverses[i]).multiply(o.bindMatrix);
+    const paraMalha = paraMundo.clone().invert();
+    for (let v = 0; v < position.count; v++) {
+      let maior = 0;
+      for (let k = 1; k < 4; k++) if (skinWeight.getComponent(v, k) > skinWeight.getComponent(v, maior)) maior = k;
+      if (o.skeleton.bones[skinIndex.getComponent(v, maior)] !== cabeca && !cabelo?.has(v)) continue;
+      p.fromBufferAttribute(position, v).applyMatrix4(paraMundo);
+      if (p.y <= nuca.y + 0.008 && p.z <= nuca.z - 0.045) {
+        // o que pende atrás, abaixo da nuca, sobe para o coque
+        p.sub(centro).multiplyScalar(0.14).add(centro);
+      } else if (p.y < rig._pos('Head').y + 0.05 && p.z < limiteDaNuca) {
+        // o volume de cabelo na nuca fica rente à cabeça, como cabelo preso
+        p.z = limiteDaNuca + (p.z - limiteDaNuca) * 0.15;
+      } else {
+        continue;
+      }
+      p.applyMatrix4(paraMalha);
+      position.setXYZ(v, p.x, p.y, p.z);
+    }
+    position.needsUpdate = true;
+  });
 }
 
 /**

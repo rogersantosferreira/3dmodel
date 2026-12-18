@@ -80,6 +80,30 @@ As animações não vêm de captura de vídeo. Cada exercício descreve o movime
 
 Tudo isso é calculado, sem captura de movimento. Para desligar as oscilações em um teste ou em uma imagem de referência, deixe `rig.vida` indefinido.
 
+## Nada atravessa nada
+
+Barra, halteres e anilhas nunca entram no corpo, e o corpo não passa do chão nem afunda no banco. Isso vale para qualquer modelo, porque as medidas vêm da malha de cada um:
+
+- O `src/medidas.js` mede, ao carregar o modelo, o perfil da frente das coxas e das canelas, além de costas, peito, trapézio, abdômen, rosto e nuca.
+- `frenteDasPernas(rig, altura)`, em `src/exercicios/comum.js`, diz até onde as pernas avançam na pose atual. Os exercícios em que a barra passa pelas pernas (levantamento terra, remada, rosca) usam isso para ela subir rente, sem entrar.
+- O levantamento terra é resolvido pela mecânica do movimento: a canela fica na vertical quando a barra passa pelo joelho e o quadril sai do comprimento do tronco e da coxa.
+- Na flexão a mão é espalmada (`rig.espalmar`), para o polegar não entrar no chão; no banco, a cabeça apoia no estofado.
+- O cabelo da mulher fica preso em coque: cabelo solto não é simulado e atravessaria a barra do agachamento.
+
+### Testes
+
+Dois testes automáticos abrem o visualizador em um navegador sem janela (Chrome ou Edge já instalados) e conferem os nove exercícios nos quatro modelos. Rode os dois sempre que criar ou alterar um exercício ou um modelo:
+
+```
+npm start                  # em um terminal
+npm run teste:colisoes     # em outro: procura equipamento dentro do corpo, corpo no chão ou no banco
+npm run teste:movimento    # duas séries completas de cada exercício: saltos, mãos soltas da barra
+```
+
+Para testar só uma parte: `node testes/colisoes.mjs homem,mulher supino-reto`. Com `VIVA=1` antes do comando, o teste de colisões roda com oscilação e cansaço ligados.
+
+O que os testes não cobrem: partes do corpo atravessando outras partes do corpo (por exemplo, o antebraço encostando no braço no alto da rosca) e o cabelo com transparência.
+
 ## Adicionar um exercício
 
 1. Copie o arquivo mais parecido em `src/exercicios/`:
@@ -91,6 +115,7 @@ Tudo isso é calculado, sem captura de movimento. Para desligar as oscilações 
 2. Troque `id`, `nome`, `grupo`, `musculos`, `passos`, `atencao` e os tempos do `criarCiclo`.
 3. Em `montar`, crie os equipamentos. Em `posar(rig, t, cena)`, posicione o corpo para o instante `t` (0 a 1). `ciclo.progresso(t, rig.vida)` devolve 0 na posição inicial e 1 no fim da ida. Em `criarCiclo`, informe em qual fase está o esforço (`esforco: 'ida'` ou `'volta'`).
 4. Inclua o exercício em `src/exercicios/indice.js`.
+5. Rode `npm run teste:colisoes` e `npm run teste:movimento`.
 
 Funções mais usadas:
 

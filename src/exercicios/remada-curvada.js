@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { criarCiclo } from '../ciclo.js';
 import { criarBarra } from '../equipamentos.js';
 import { PEGADA as MAO } from '../rig.js';
-import { v, lerp, osso, pesNoChao, posicionarTronco, vistasEmPe, maosNaBarra, assentarBarra } from './comum.js';
+import { v, lerp, osso, pesNoChao, posicionarTronco, vistasEmPe, maosNaBarra, assentarBarra, frenteDasPernas, RENTE } from './comum.js';
 
 const PEGADA = 0.29; // distância de cada mão até o centro da barra
 
@@ -71,6 +71,8 @@ export default {
       .addScaledVector(mao.palma, MAO.palma);
     const emCima = rig.pontoDoOsso('Spine1', v(...rig.medidas.abdomen));
     const barra = embaixo.lerp(emCima, p);
+    // se a coxa ou o joelho estiverem no caminho, a barra passa pela frente deles
+    barra.z = Math.max(barra.z, frenteDasPernas(rig, barra.y) + RENTE);
     const maos = maosNaBarra(rig, barra, PEGADA);
     assentarBarra(cena.barra, maos);
     for (const lado of [1, -1]) rig.segurar(lado, maos[lado], v(lado * 0.45, 1, -0.7), mao);

@@ -82,6 +82,7 @@ export default {
       rig.girar(osso(lado, 'ToeBase'), X, -(Math.PI / 2 - inclinacao) * 0.95); // dedos dos pés dobrados no chão
       const pulso = v(lado * (ombro.x + ABERTURA_MAOS), ALTURA_PULSO, a * 0.95); // mãos um pouco atrás da linha dos ombros
       rig.ikBraco(lado, pulso, v(lado * 0.75, 0.25, -1), mao);
+      rig.espalmar(lado);
     }
   },
 };

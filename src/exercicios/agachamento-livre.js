@@ -52,6 +52,7 @@ export default {
       quadril: v(0, lerp(rig._pos('Hips').y - 0.025, 0.52, s), lerp(0.06, -0.16, s)),
       inclinacao: lerp(0.08, 0.8, s),
       extensao: 0.05 * s,
+      olhar: 0.12, // pescoço neutro: a cabeça acompanha o tronco, sem jogar a nuca contra a barra
     });
     pesNoChao(rig, { afastamento: 0.21, abertura: 0.35 });
 

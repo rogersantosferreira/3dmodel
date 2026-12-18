@@ -292,9 +292,9 @@ export const MUSCULOS = [
   {
     id: 'quadriceps', nome: 'Quadríceps', eixo: 'coxa',
     partes: [
-      { de: [P('Hips', 0.105, 1.02, 0.068)], via: [[P('LeftUpLeg', 0.1, 0.74, 0.07)]], ate: [P('LeftLeg', 0.095, 0.536, 0.056)], fios: 1, largura: 0.07, espessura: 0.056, pontas: 0.22 }, // reto femoral
-      { de: [P('LeftUpLeg', 0.15, 0.88, 0.01)], via: [[P('LeftUpLeg', 0.152, 0.7, 0.028)]], ate: [P('LeftLeg', 0.122, 0.536, 0.048)], fios: 1, largura: 0.078, espessura: 0.06, pontas: 0.26 }, // vasto lateral
-      { de: [P('LeftUpLeg', 0.066, 0.8, 0.036)], via: [[P('LeftUpLeg', 0.052, 0.63, 0.046)]], ate: [P('LeftLeg', 0.076, 0.53, 0.05)], fios: 1, largura: 0.066, espessura: 0.056, pontas: 0.26 }, // vasto medial
+      { de: [P('Hips', 0.105, 1.02, 0.068)], via: [[P('LeftUpLeg', 0.1, 0.74, 0.07)]], ate: [P('LeftLeg', 0.095, 0.522, 0.044)], fios: 1, largura: 0.07, espessura: 0.056, pontas: 0.22 }, // reto femoral
+      { de: [P('LeftUpLeg', 0.15, 0.88, 0.01)], via: [[P('LeftUpLeg', 0.152, 0.7, 0.028)]], ate: [P('LeftLeg', 0.12, 0.522, 0.038)], fios: 1, largura: 0.078, espessura: 0.06, pontas: 0.26 }, // vasto lateral
+      { de: [P('LeftUpLeg', 0.066, 0.8, 0.036)], via: [[P('LeftUpLeg', 0.052, 0.63, 0.046)]], ate: [P('LeftLeg', 0.078, 0.52, 0.04)], fios: 1, largura: 0.066, espessura: 0.056, pontas: 0.26 }, // vasto medial
     ],
   },
   {
@@ -507,7 +507,7 @@ export function criarMusculos(rig) {
         }
         if (fio.repouso === 0) fio.repouso = comprimento;
         // mais curto que em repouso = contraído = mais grosso (volume aproximadamente constante)
-        const contracao = Math.min(1.45, Math.max(0.8, Math.sqrt(fio.repouso / Math.max(comprimento, 1e-6))));
+        const contracao = Math.min(1.2, Math.max(0.85, Math.sqrt(fio.repouso / Math.max(comprimento, 1e-6))));
 
         // centros dos anéis, igualmente espaçados ao longo do trajeto
         let j = 0;

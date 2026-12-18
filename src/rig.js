@@ -24,8 +24,12 @@ const MEDIDAS_PADRAO = {
   alturaGluteos: 0.95,
   peito: 0.135,
   rosto: 0.12,
+  nuca: 0.1,
+  alturaNuca: 1.62,
   trapezio: [0, 0.14, -0.112],
   abdomen: [0, -0.05, 0.15],
+  frenteCoxa: [0.1, 0.1, 0.098, 0.094, 0.09, 0.084, 0.078, 0.07, 0.066],
+  frenteCanela: [0.066, 0.062, 0.058, 0.054, 0.05, 0.047, 0.044, 0.042, 0.042],
 };
 
 /** Quaternion de uma base ortonormal cujo eixo X é `dir` e o Y é `eixo` (ortogonalizado). */
@@ -336,6 +340,15 @@ export class Rig {
     const eixoPonta = ref.eixoPontaPolegar.clone().applyQuaternion(base.invert());
     this.girar(`${ref.prefixo}HandThumb2`, eixoPonta, polegar[1]);
     this.girar(`${ref.prefixo}HandThumb3`, eixoPonta, polegar[2]);
+  }
+
+  /**
+   * Abre a mão para apoiar a palma em uma superfície: dedos estendidos e polegar afastado.
+   * Em repouso a mão de um personagem fica relaxada, com os dedos e o polegar um pouco
+   * dobrados para o lado da palma; apoiada assim, eles entrariam no chão.
+   */
+  espalmar(lado) {
+    this.fecharMao(lado, [-0.14, -0.12, -0.1], [-0.6, -0.15, -0.1]);
   }
 
   /**
