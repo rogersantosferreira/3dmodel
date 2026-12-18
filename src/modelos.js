@@ -11,6 +11,7 @@ import { criarManequim } from './manequim.js';
 import { medirCorpo } from './medidas.js';
 import { suavizarArticulacoes } from './pele.js';
 import { criarMusculos } from './musculos.js';
+import { criarRosto } from './vida.js';
 
 export const MODELOS = [
   { id: 'manequim', nome: 'Manequim' },
@@ -44,6 +45,8 @@ async function criar(modelo, materiais) {
       o.castShadow = true;
       o.receiveShadow = true;
       o.frustumCulled = false; // a pose muda muito em relação à pose de repouso
+      // cabelo e cílios são recortes: a borda fica suave com o serrilhado tratado por cobertura
+      if (o.material.alphaTest > 0) o.material.alphaToCoverage = true;
     });
   }
   objeto.name = modelo.id;
@@ -54,6 +57,8 @@ async function criar(modelo, materiais) {
     rig.destacar = musculos.destacar;
   }
   rig.medidas = medirCorpo(rig);
+  const atualizarRosto = criarRosto(rig); // só para modelos com ossos no rosto
+  if (atualizarRosto) rig.aoPosar.push(atualizarRosto);
   const atualizarPele = suavizarArticulacoes(rig); // só para modelos com pele
   if (atualizarPele) rig.aoPosar.push(atualizarPele);
   return rig;

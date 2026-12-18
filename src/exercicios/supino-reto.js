@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { criarCiclo } from '../ciclo.js';
 import { criarBarra, criarSuporte } from '../equipamentos.js';
 import { PEGADA as MAO } from '../rig.js';
-import { v, lerp, osso, montarBanco, deitarNoBanco, vistasNoBanco } from './comum.js';
+import { v, lerp, osso, montarBanco, deitarNoBanco, vistasNoBanco, maosNaBarra, assentarBarra } from './comum.js';
 
 const RAIO_BARRA = 0.0145;
 const PEGADA = 0.33; // distância de cada mão até o centro da barra
@@ -22,6 +22,7 @@ const PULSO_ABAIXO_DA_BARRA = mao.dedos.y * MAO.dedos + mao.palma.y * MAO.palma;
 const ciclo = criarCiclo(
   { ida: 1.5, pausaFim: 0.25, volta: 1.1, pausaInicio: 0.65 },
   { ida: 'Descida', pausaFim: 'Pausa no peito', volta: 'Subida', pausaInicio: 'Braços estendidos' },
+  { esforco: 'volta', travada: 0.35 },
 );
 
 export default {
@@ -58,7 +59,7 @@ export default {
   },
 
   posar(rig, t, cena) {
-    const s = ciclo.progresso(t);
+    const s = ciclo.progresso(t, rig.vida);
 
     deitarNoBanco(rig, cena.base, 0.03 * s);
     for (const lado of [1, -1]) {
@@ -73,11 +74,9 @@ export default {
     const yTopo = ombro.y + Math.sqrt(alcance * alcance - lateral * lateral) + PULSO_ABAIXO_DA_BARRA;
     const esterno = v(0, rig._pos('LeftArm').y - Z_PEITO, rig.medidas.peito);
     const yPeito = cena.base.paraMundo(esterno).y + RAIO_BARRA;
-    const barra = v(0, lerp(yTopo, yPeito, s), lerp(0, Z_PEITO, Math.pow(s, 0.8)));
-    cena.barra.position.copy(barra);
-
-    for (const lado of [1, -1]) {
-      rig.segurar(lado, v(lado * PEGADA, barra.y, barra.z), v(lado * 0.55, -1, 0.4), mao);
-    }
+    const centro = v(0, lerp(yTopo, yPeito, s), lerp(0, Z_PEITO, Math.pow(Math.max(s, 0), 0.8)));
+    const maos = maosNaBarra(rig, centro, PEGADA);
+    assentarBarra(cena.barra, maos);
+    for (const lado of [1, -1]) rig.segurar(lado, maos[lado], v(lado * 0.55, -1, 0.4), mao);
   },
 };

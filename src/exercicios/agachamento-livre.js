@@ -4,13 +4,14 @@
 import * as THREE from 'three';
 import { criarCiclo } from '../ciclo.js';
 import { criarBarra } from '../equipamentos.js';
-import { v, lerp, pesNoChao, posicionarTronco, vistasEmPe } from './comum.js';
+import { v, lerp, pesNoChao, posicionarTronco, vistasEmPe, barraEntreMaos } from './comum.js';
 
 const PEGADA = 0.42; // distância de cada mão até o centro da barra
 
 const ciclo = criarCiclo(
   { ida: 1.6, pausaFim: 0.2, volta: 1.3, pausaInicio: 0.6 },
   { ida: 'Descida', pausaFim: 'Fundo do agachamento', volta: 'Subida', pausaInicio: 'Em pé' },
+  { esforco: 'volta', travada: 0.4 },
 );
 
 export default {
@@ -44,7 +45,7 @@ export default {
   },
 
   posar(rig, t, cena) {
-    const s = ciclo.progresso(t);
+    const s = ciclo.progresso(t, rig.vida);
 
     // Quadril desce e vai para trás; o tronco inclina para manter a barra sobre o meio do pé.
     posicionarTronco(rig, {
@@ -56,7 +57,10 @@ export default {
 
     const tronco = rig.rotacaoDoOsso('Spine2');
     const barra = rig.pontoDoOsso('Spine2', v(...rig.medidas.trapezio)); // apoiada nos trapézios
-    cena.barra.position.copy(barra);
+    // a barra acompanha os ombros, inclusive quando eles saem um pouco do nível
+    const eixo = v(1, 0, 0).applyQuaternion(tronco);
+    const maos = { 1: barra.clone().addScaledVector(eixo, PEGADA), [-1]: barra.clone().addScaledVector(eixo, -PEGADA) };
+    barraEntreMaos(cena.barra, maos[1], maos[-1]);
 
     // Mão na barra: dedos para cima, palma para a frente (no referencial do tronco).
     const mao = {
@@ -65,7 +69,7 @@ export default {
     };
     for (const lado of [1, -1]) {
       const cotovelo = v(lado * 0.2, -1, -0.45).applyQuaternion(tronco);
-      rig.segurar(lado, v(lado * PEGADA, barra.y, barra.z), cotovelo, mao);
+      rig.segurar(lado, maos[lado], cotovelo, mao);
     }
   },
 };

@@ -4,11 +4,13 @@ import * as THREE from 'three';
 import { criarCiclo } from '../ciclo.js';
 import { criarBarra } from '../equipamentos.js';
 import { PEGADA as MAO } from '../rig.js';
-import { v, lerp, osso, pesNoChao, posicionarTronco, vistasEmPe } from './comum.js';
+import { v, lerp, osso, pesNoChao, posicionarTronco, vistasEmPe, barraEntreMaos } from './comum.js';
+import { oscila } from '../vida.js';
 
 const ciclo = criarCiclo(
   { ida: 1.2, pausaFim: 0.3, volta: 1.6, pausaInicio: 0.4 },
   { ida: 'Subida', pausaFim: 'Contração', volta: 'Descida', pausaInicio: 'Braços estendidos' },
+  { esforco: 'ida', travada: 0.25 },
 );
 
 export default {
@@ -42,18 +44,20 @@ export default {
   },
 
   posar(rig, t, cena) {
-    const p = ciclo.progresso(t);
+    const p = ciclo.progresso(t, rig.vida);
 
     posicionarTronco(rig, { quadril: v(0, rig._pos('Hips').y - 0.015, 0.02), inclinacao: 0.02 });
     pesNoChao(rig, { afastamento: 0.14, abertura: 0.18 });
 
     // O antebraço gira em torno do cotovelo, que fica quase parado ao lado do tronco.
-    const flexao = lerp(0.3, 2.3, p);
-    const mao = {
-      dedos: v(0, -Math.cos(flexao), Math.sin(flexao)), // segue o antebraço
-      palma: v(0, Math.sin(flexao), Math.cos(flexao)),
-    };
+    const pontos = {};
     for (const lado of [1, -1]) {
+      // um braço costuma adiantar um pouco em relação ao outro
+      const flexao = lerp(0.3, 2.3, p) + lado * 0.02 * oscila(rig, 0.1, 21);
+      const mao = {
+        dedos: v(0, -Math.cos(flexao), Math.sin(flexao)), // segue o antebraço
+        palma: v(0, Math.sin(flexao), Math.cos(flexao)),
+      };
       const { l1, l2 } = rig.comprimentos('braco', lado);
       const ombro = rig.posicaoMundo(osso(lado, 'Arm'));
       const braco = v(lado * 0.11, -1, lerp(0.16, 0.24, p)).normalize();
@@ -63,7 +67,8 @@ export default {
         .addScaledVector(mao.dedos, l2 + MAO.dedos)
         .addScaledVector(mao.palma, MAO.palma);
       rig.segurar(lado, ponto, braco, mao);
-      cena.barra.position.set(0, ponto.y, ponto.z);
+      pontos[lado] = ponto;
     }
+    barraEntreMaos(cena.barra, pontos[1], pontos[-1]);
   },
 };

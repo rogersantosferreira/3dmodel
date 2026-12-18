@@ -3,16 +3,77 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { materialDestaque, materiaisMetal } from './equipamentos.js';
+import { materialDestaque } from './equipamentos.js';
 
 /** Materiais que acompanham a cor de destaque do tema (ex.: articulações do avatar). */
 export const materiaisDestaque = new Set([materialDestaque]);
+
+/**
+ * Piso emborrachado de academia, em placas de 1 m: grânulos claros e escuros, juntas
+ * entre as placas e brilho irregular. Desenhado na hora, sem arquivo de imagem.
+ */
+function criarTexturasDoPiso() {
+  const LADO = 1024; // cobre 2 m x 2 m (4 placas)
+  const tela = (pintar) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = LADO;
+    pintar(c.getContext('2d'));
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(2.7, 2.7); // o disco tem 5,4 m de diâmetro
+    t.anisotropy = 8;
+    return t;
+  };
+  // sorteio repetível, para o piso ser sempre o mesmo
+  let semente = 20240;
+  const sorte = () => ((semente = (semente * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const granulos = (ctx, quantos, tons) => {
+    for (let i = 0; i < quantos; i++) {
+      ctx.fillStyle = tons[Math.floor(sorte() * tons.length)];
+      const r = 0.6 + sorte() * 1.7;
+      ctx.beginPath();
+      ctx.ellipse(sorte() * LADO, sorte() * LADO, r, r * (0.6 + sorte() * 0.6), sorte() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  const juntas = (ctx, cor, largura) => {
+    ctx.strokeStyle = cor;
+    ctx.lineWidth = largura;
+    for (const p of [0, LADO / 2, LADO]) {
+      ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, LADO); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(LADO, p); ctx.stroke();
+    }
+  };
+  const cor = tela((ctx) => {
+    ctx.fillStyle = '#f2f2f2'; // multiplicado pela cor do tema
+    ctx.fillRect(0, 0, LADO, LADO);
+    granulos(ctx, 26000, ['#ffffff', '#e2e2e2', '#d0d0d0', '#c0c4c8', '#fafafa']);
+    juntas(ctx, 'rgba(60, 66, 74, 0.55)', 3);
+  });
+  cor.colorSpace = THREE.SRGBColorSpace;
+  const rugosidade = tela((ctx) => {
+    ctx.fillStyle = '#c8c8c8'; // canal verde = rugosidade
+    ctx.fillRect(0, 0, LADO, LADO);
+    granulos(ctx, 14000, ['#b0b0b0', '#dcdcdc', '#a2a2a2', '#e8e8e8']);
+    juntas(ctx, '#ffffff', 4);
+  });
+  const relevo = tela((ctx) => {
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, LADO, LADO);
+    granulos(ctx, 16000, ['#8c8c8c', '#747474', '#969696']);
+    juntas(ctx, '#202020', 5);
+  });
+  return { cor, rugosidade, relevo };
+}
 
 export function criarCena(palco) {
   const renderizador = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderizador.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderizador.shadowMap.enabled = true;
-  renderizador.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderizador.shadowMap.type = THREE.PCFShadowMap; // aceita sombra com borda suave (shadow.radius)
+  // Curva de filme: preserva detalhe nas áreas claras e dá contraste mais natural que o corte seco.
+  renderizador.toneMapping = THREE.ACESFilmicToneMapping;
+  renderizador.toneMappingExposure = 0.88;
   const tela = renderizador.domElement;
   tela.setAttribute('aria-label', 'Animação 3D do exercício. Arraste para girar, role ou pince para aproximar.');
   tela.setAttribute('role', 'img');
@@ -20,21 +81,21 @@ export function criarCena(palco) {
 
   const cena = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderizador);
-  // O mapa de ambiente vale só para os metais (reflexos); o resto usa as luzes abaixo.
-  const reflexos = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  for (const material of materiaisMetal) {
-    material.envMap = reflexos;
-    material.envMapIntensity = 0.9;
-  }
+  // Luz de ambiente: um estúdio com painéis de luz, que ilumina tudo de todos os lados
+  // e aparece refletido nos metais, na pele e no piso.
+  cena.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+  cena.environmentIntensity = 0.26;
 
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 60);
   camera.position.set(2.4, 1.6, 2.5);
 
-  cena.add(new THREE.HemisphereLight(0xffffff, 0x8a94a3, 1.15));
-  const sol = new THREE.DirectionalLight(0xffffff, 2.0);
-  sol.position.set(2.2, 4.5, 2.8);
+  // Três pontos de luz, como em estúdio: principal (quente, com sombra), contraluz (fria,
+  // recorta a silhueta) e o preenchimento, que vem do ambiente.
+  const sol = new THREE.DirectionalLight(0xfff1e0, 3.3);
+  sol.position.set(2.4, 4.6, 2.9);
   sol.castShadow = true;
   sol.shadow.mapSize.set(2048, 2048);
+  sol.shadow.radius = 5;
   sol.shadow.camera.left = -2.6;
   sol.shadow.camera.right = 2.6;
   sol.shadow.camera.top = 2.6;
@@ -44,10 +105,17 @@ export function criarCena(palco) {
   sol.shadow.bias = -0.0004;
   sol.shadow.normalBias = 0.02;
   cena.add(sol);
+  const contraluz = new THREE.DirectionalLight(0xcfe2ff, 1.1);
+  contraluz.position.set(-3.2, 3.4, -3.6);
+  cena.add(contraluz);
 
+  const texturasPiso = criarTexturasDoPiso();
   const piso = new THREE.Mesh(
     new THREE.CircleGeometry(2.7, 96),
-    new THREE.MeshStandardMaterial({ color: 0xdfe5ec, roughness: 1, metalness: 0 }),
+    new THREE.MeshStandardMaterial({
+      color: 0xdfe5ec, metalness: 0, roughness: 1,
+      map: texturasPiso.cor, roughnessMap: texturasPiso.rugosidade, bumpMap: texturasPiso.relevo, bumpScale: 0.6,
+    }),
   );
   piso.rotation.x = -Math.PI / 2;
   piso.receiveShadow = true;

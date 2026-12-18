@@ -15,6 +15,7 @@ const mao = { dedos: v(0, 0, 1), palma: v(0, -1, 0) };
 const ciclo = criarCiclo(
   { ida: 1.4, pausaFim: 0.25, volta: 1.1, pausaInicio: 0.5 },
   { ida: 'Descida', pausaFim: 'Peito perto do chão', volta: 'Subida', pausaInicio: 'Braços estendidos' },
+  { esforco: 'volta', travada: 0.25 },
 );
 
 export default {
@@ -55,7 +56,7 @@ export default {
   },
 
   posar(rig, t) {
-    const p = ciclo.progresso(t);
+    const p = ciclo.progresso(t, rig.vida);
 
     // Inclinação da prancha que deixa os ombros na altura desejada.
     const apoio = rig._pos('LeftToeBase');

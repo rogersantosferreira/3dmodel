@@ -16,10 +16,83 @@ export const materialDestaque = destaque;
 /** Materiais metálicos, que recebem o mapa de reflexos da cena. */
 export const materiaisMetal = [aco, estrutura];
 
+const temTela = typeof document !== 'undefined'; // texturas desenhadas na hora precisam de um navegador
+
+/** Aço da barra com o recartilhado (a textura áspera onde as mãos seguram) e o trecho liso do meio. */
+let acoDaBarra = null;
+function materialDaBarra() {
+  if (acoDaBarra || !temTela) return acoDaBarra ?? aco;
+  const tela = document.createElement('canvas');
+  tela.width = 64;
+  tela.height = 2048; // ao longo dos 1,31 m da barra
+  const ctx = tela.getContext('2d');
+  ctx.fillStyle = '#787878'; // liso
+  ctx.fillRect(0, 0, 64, 2048);
+  const trecho = (de, ate) => { // recartilhado em losangos, de 'de' a 'ate' metros a partir do centro
+    for (const lado of [1, -1]) {
+      const a = 1024 + (lado * de * 2048) / 1.31, b = 1024 + (lado * ate * 2048) / 1.31;
+      const y0 = Math.min(a, b), y1 = Math.max(a, b);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, y0, 64, y1 - y0); ctx.clip();
+      ctx.fillStyle = '#9a9a9a'; ctx.fillRect(0, y0, 64, y1 - y0);
+      ctx.strokeStyle = '#3c3c3c'; ctx.lineWidth = 1.4;
+      for (let k = -80; k < 2200; k += 5) {
+        ctx.beginPath(); ctx.moveTo(0, k); ctx.lineTo(64, k + 64); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(64, k); ctx.lineTo(0, k + 64); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  };
+  trecho(0.08, 0.2); // pegada fechada
+  trecho(0.23, 0.6); // pegada aberta, com o anel liso de marcação entre as duas
+  const textura = new THREE.CanvasTexture(tela);
+  textura.wrapS = THREE.RepeatWrapping;
+  textura.repeat.set(6, 1);
+  acoDaBarra = aco.clone();
+  acoDaBarra.bumpMap = textura;
+  acoDaBarra.bumpScale = 0.9;
+  acoDaBarra.roughnessMap = textura; // onde é recartilhado, brilha menos
+  acoDaBarra.roughness = 0.62;
+  return acoDaBarra;
+}
+
+/** Letreiro com o peso, aplicado nas duas faces da anilha. */
+const letreiros = new Map();
+function letreiroDaAnilha(quilos) {
+  if (!temTela) return null;
+  if (!letreiros.has(quilos)) {
+    const tela = document.createElement('canvas');
+    tela.width = tela.height = 512;
+    const ctx = tela.getContext('2d');
+    ctx.translate(256, 256);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 5;
+    for (const r of [238, 150]) { ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const giro of [0, Math.PI]) { // em cima e embaixo, para ler de qualquer posição
+      ctx.save();
+      ctx.rotate(giro);
+      ctx.font = '700 86px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+      ctx.fillText(String(quilos), 0, -196);
+      ctx.font = '600 34px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+      ctx.fillText('KG', 0, -132);
+      ctx.restore();
+    }
+    const textura = new THREE.CanvasTexture(tela);
+    textura.colorSpace = THREE.SRGBColorSpace;
+    textura.anisotropy = 8;
+    letreiros.set(quilos, new THREE.MeshStandardMaterial({ map: textura, transparent: true, depthWrite: false, roughness: 0.5, metalness: 0 }));
+  }
+  return letreiros.get(quilos);
+}
+const quilosPorRaio = (raio) => (raio >= 0.22 ? 20 : raio >= 0.185 ? 15 : raio >= 0.16 ? 10 : 5);
+
 function sombra(obj) {
   obj.traverse((o) => {
     if (o.isMesh) {
-      o.castShadow = true;
+      o.castShadow = !o.userData.semSombra;
       o.receiveShadow = true;
     }
   });
@@ -46,7 +119,7 @@ function cilindroX(material, raio, comprimento, x) {
 export function criarBarra({ anilhas = [0.225, 0.19] } = {}) {
   const g = new THREE.Group();
   g.name = 'barra';
-  g.add(cilindroX(aco, 0.0145, 1.31, 0));
+  g.add(cilindroX(materialDaBarra(), 0.0145, 1.31, 0));
   for (const lado of [1, -1]) {
     g.add(cilindroX(aco, 0.035, 0.03, lado * 0.67)); // batente
     g.add(cilindroX(aco, 0.025, 0.42, lado * 0.895)); // manga
@@ -57,6 +130,16 @@ export function criarBarra({ anilhas = [0.225, 0.19] } = {}) {
       g.add(cilindroX(borracha, raio, espessura, centro));
       g.add(cilindroX(destaque, raio * 0.62, espessura + 0.004, centro));
       g.add(cilindroX(aco, 0.05, espessura + 0.008, centro));
+      const letreiro = letreiroDaAnilha(quilosPorRaio(raio));
+      if (letreiro) {
+        for (const face of [1, -1]) {
+          const disco = new THREE.Mesh(new THREE.CircleGeometry(raio * 0.615, 48), letreiro);
+          disco.position.x = centro + face * (espessura / 2 + 0.0028);
+          disco.rotation.y = (face * Math.PI) / 2;
+          disco.userData.semSombra = true;
+          g.add(disco);
+        }
+      }
       x += espessura + 0.004;
     }
     g.add(cilindroX(estrutura, 0.04, 0.04, lado * (x + 0.022))); // presilha

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { criarCena, materiaisDestaque } from './cena.js';
 import { MODELOS, obterModelo } from './modelos.js';
 import { exercicios } from './exercicios/indice.js';
+import { criarVida, novaRepeticao, REPETICOES } from './vida.js';
 
 const $ = (id) => document.getElementById(id);
 const CHAVE_MODELO = 'exercicios3d.modelo';
@@ -25,6 +26,8 @@ const estado = {
   tocando: params.get('pausa') !== '1' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   velocidade: 1,
   arrastando: false,
+  vida: criarVida(), // respiração, cansaço e variação entre repetições; ver src/vida.js
+  repeticoes: 0, // repetições completadas desde o início
 };
 
 if (params.get('ui') === '0') document.body.classList.add('sem-painel');
@@ -106,6 +109,8 @@ function montarCena() {
 function escolher(id) {
   const ex = exercicios.find((e) => e.id === id) ?? exercicios[0];
   estado.exercicio = ex;
+  estado.repeticoes = 0; // exercício novo, série nova
+  novaRepeticao(estado.vida, 0);
 
   $('nome').textContent = ex.nome;
   $('grupo').textContent = ex.grupo;
@@ -162,10 +167,15 @@ function mudarVista(id, animar = true) {
 
 function atualizarPose() {
   const ex = estado.exercicio;
+  const vida = estado.vida;
+  vida.folego = ex.ciclo.folego(estado.t);
+  vida.intensidade = ex.ciclo.intensidade(estado.t);
+  rig.vida = vida;
   rig.reiniciar();
   ex.posar(rig, estado.t, estado.montagem);
   rig.finalizar();
   $('fase').textContent = ex.ciclo.fase(estado.t).nome;
+  $('repeticao').textContent = `Rep. ${vida.rep + 1} de ${REPETICOES}`;
   if (!estado.arrastando) $('tempo').value = String(Math.round(estado.t * 1000));
   $('tempo').style.setProperty('--progresso', `${estado.t * 100}%`);
 }
@@ -225,6 +235,22 @@ async function trocarModelo(id) {
 
 // ---------- Reprodução ----------
 
+/** Avança a animação em `dt` segundos: tempo, repetição e pose. */
+function avancar(dt) {
+  const { ciclo } = estado.exercicio;
+  const vida = estado.vida;
+  const passo = dt * estado.velocidade;
+  vida.tempo += passo;
+  // com o cansaço, a fase de esforço fica mais lenta
+  const lento = ciclo.fase(estado.t).id === ciclo.esforco ? 1 + 0.4 * vida.fadiga : 1;
+  estado.t += passo / (ciclo.duracao * vida.ritmo * lento);
+  if (estado.t >= 1) {
+    estado.t %= 1;
+    novaRepeticao(vida, ++estado.repeticoes);
+  }
+  atualizarPose();
+}
+
 function tocar(sim) {
   estado.tocando = sim;
   const botao = $('tocar');
@@ -263,7 +289,7 @@ function ligarControles() {
 }
 
 // Acesso para quem embute a página ou quer inspecionar pelo console do navegador.
-window.visualizador = { estado, modelos: MODELOS, exercicios, trocarModelo, rig: () => rig };
+window.visualizador = { estado, modelos: MODELOS, exercicios, trocarModelo, avancar, rig: () => rig };
 
 async function iniciar() {
   try {
@@ -304,10 +330,7 @@ async function iniciar() {
   const relogio = new THREE.Clock();
   palco3d.renderizador.setAnimationLoop(() => {
     const dt = Math.min(relogio.getDelta(), 0.1);
-    if (estado.tocando) {
-      estado.t = (estado.t + (dt * estado.velocidade) / estado.exercicio.ciclo.duracao) % 1;
-      atualizarPose();
-    }
+    if (estado.tocando) avancar(dt);
     palco3d.desenhar(dt);
   });
 }

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { criarCiclo } from '../ciclo.js';
 import { criarBarra } from '../equipamentos.js';
 import { PEGADA as MAO } from '../rig.js';
-import { v, lerp, degrau, pesNoChao, posicionarTronco, ritmoDoOmbro, vistasEmPe } from './comum.js';
+import { v, lerp, degrau, pesNoChao, posicionarTronco, ritmoDoOmbro, vistasEmPe, maosNaBarra, assentarBarra } from './comum.js';
 
 const PEGADA = 0.27; // distância de cada mão até o centro da barra
 
@@ -19,6 +19,7 @@ const PULSO_ABAIXO_DA_BARRA = mao.dedos.y * MAO.dedos + mao.palma.y * MAO.palma;
 const ciclo = criarCiclo(
   { ida: 1.2, pausaFim: 0.35, volta: 1.5, pausaInicio: 0.45 },
   { ida: 'Subida', pausaFim: 'Braços estendidos', volta: 'Descida', pausaInicio: 'Barra no peito' },
+  { esforco: 'ida', travada: 0.35 },
 );
 
 export default {
@@ -52,7 +53,7 @@ export default {
   },
 
   posar(rig, t, cena) {
-    const p = ciclo.progresso(t);
+    const p = ciclo.progresso(t, rig.vida);
 
     posicionarTronco(rig, {
       quadril: v(0, rig._pos('Hips').y - 0.012, 0.03),
@@ -72,10 +73,8 @@ export default {
     // sobe reto na frente do rosto e só então recua para cima dos ombros
     const zRosto = rig.medidas.rosto + 0.04 + rig.posicaoMundo('Hips').z - rig._pos('Hips').z;
     const barra = v(0, lerp(ombro.y + 0.04, yTopo, p), lerp(zRosto, zTopo, degrau(p, 0.4, 0.95)));
-    cena.barra.position.copy(barra);
-
-    for (const lado of [1, -1]) {
-      rig.segurar(lado, v(lado * PEGADA, barra.y, barra.z), v(lado * 0.5, -1, 0.45), mao);
-    }
+    const maos = maosNaBarra(rig, barra, PEGADA);
+    assentarBarra(cena.barra, maos);
+    for (const lado of [1, -1]) rig.segurar(lado, maos[lado], v(lado * 0.5, -1, 0.45), mao);
   },
 };

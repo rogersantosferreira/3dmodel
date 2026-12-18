@@ -65,6 +65,21 @@ As animações não vêm de captura de vídeo. Cada exercício descreve o movime
 | `src/cena.js` | Luzes, piso, câmera e controles de girar e aproximar |
 | `src/main.js` | Liga tudo à página |
 
+## O que dá realismo à animação
+
+| Recurso | Onde fica |
+|---|---|
+| Ritmo de esforço: a fase em que o músculo vence a carga arranca forte, perde velocidade no ponto difícil e freia no fim; a outra fase é controlada | `src/ciclo.js` |
+| Série de 8 repetições com cansaço: as últimas são mais lentas, um pouco mais curtas e tremem mais | `src/vida.js` e `src/main.js` |
+| Nenhuma repetição igual à outra: profundidade e duração variam um pouco | `src/vida.js` |
+| Respiração sincronizada com o movimento: inspira cedendo à carga, solta o ar no esforço | `ciclo.folego` e `respirar`, em `src/exercicios/comum.js` |
+| Barra nunca perfeitamente nivelada, com tremor no esforço; um braço adianta o outro | `maosNaBarra`, em `src/exercicios/comum.js` |
+| Oscilação do peso sobre os pés e pequenos movimentos da cabeça | `posicionarTronco` |
+| Rosto (homem e mulher): pisca, o olhar se mexe e compensa a inclinação da cabeça, e no esforço os olhos apertam e a boca entreabre | `criarRosto`, em `src/vida.js` |
+| Luz de estúdio com ambiente refletido, curva de filme, sombra suave, piso emborrachado em placas, barra recartilhada e anilhas com o peso gravado | `src/cena.js` e `src/equipamentos.js` |
+
+Tudo isso é calculado, sem captura de movimento. Para desligar as oscilações em um teste ou em uma imagem de referência, deixe `rig.vida` indefinido.
+
 ## Adicionar um exercício
 
 1. Copie o arquivo mais parecido em `src/exercicios/`:
@@ -74,7 +89,7 @@ As animações não vêm de captura de vídeo. Cada exercício descreve o movime
    - deitado no banco: `supino-reto.js`, `triceps-testa.js`
    - no chão: `flexao-de-braco.js`
 2. Troque `id`, `nome`, `grupo`, `musculos`, `passos`, `atencao` e os tempos do `criarCiclo`.
-3. Em `montar`, crie os equipamentos. Em `posar(rig, t, cena)`, posicione o corpo para o instante `t` (0 a 1). `ciclo.progresso(t)` devolve 0 na posição inicial e 1 no fim da ida.
+3. Em `montar`, crie os equipamentos. Em `posar(rig, t, cena)`, posicione o corpo para o instante `t` (0 a 1). `ciclo.progresso(t, rig.vida)` devolve 0 na posição inicial e 1 no fim da ida. Em `criarCiclo`, informe em qual fase está o esforço (`esforco: 'ida'` ou `'volta'`).
 4. Inclua o exercício em `src/exercicios/indice.js`.
 
 Funções mais usadas:
@@ -115,8 +130,8 @@ A chave "Modelo" na página alterna entre quatro opções. A escolha fica guarda
 | Modelo | Origem | Tamanho |
 |---|---|---|
 | Manequim | Gerado por código em `src/manequim.js`. Abre na hora, sem download | 0 |
-| Homem | `assets/modelos/homem.glb` | 1,8 MB |
-| Mulher | `assets/modelos/mulher.glb` | 2,7 MB |
+| Homem | `assets/modelos/homem.glb` | 2,6 MB |
+| Mulher | `assets/modelos/mulher.glb` | 3,4 MB |
 | Músculos | Gerado por código em `src/musculos.js`, sobre uma versão fina do manequim | 0 |
 
 O homem e a mulher vêm da biblioteca Microsoft Rocketbox, de licença MIT, que permite uso comercial e redistribuição desde que o aviso de licença acompanhe os arquivos. O aviso e a lista do que foi alterado estão em `assets/modelos/LICENCA.md`; mantenha esse arquivo junto dos modelos.

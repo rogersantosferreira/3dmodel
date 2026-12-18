@@ -2,9 +2,11 @@
 
 import * as THREE from 'three';
 import { criarBanco } from '../equipamentos.js';
+import { vidaDe, oscila, tensao } from '../vida.js';
 
 export const v = (x, y, z) => new THREE.Vector3(x, y, z);
 export const X = v(1, 0, 0);
+const Z = v(0, 0, 1);
 export const { lerp, clamp } = THREE.MathUtils;
 
 /** Transição suave de 0 a 1 enquanto x vai de `de` até `ate`. */
@@ -51,12 +53,61 @@ export function pesNoChao(rig, { afastamento = 0.15, abertura = 0.2, z = rig._po
  *   inclinacao: radianos à frente; extensao: abre o peito; olhar: quanto a cabeça compensa a inclinação
  */
 export function posicionarTronco(rig, { quadril, inclinacao, extensao = 0, olhar = 0.3 }) {
-  rig.moverQuadril(v(quadril.x, quadril.y, quadril.z + zDosPes(rig)));
+  // Ninguém fica imóvel de pé: o peso oscila alguns milímetros sobre os pés.
+  rig.moverQuadril(v(
+    quadril.x + 0.004 * oscila(rig, 0.13, 1),
+    quadril.y,
+    quadril.z + zDosPes(rig) + 0.003 * oscila(rig, 0.1, 2),
+  ));
   rig.girar('Hips', X, inclinacao);
+  rig.girar('Hips', Z, 0.005 * oscila(rig, 0.09, 3));
   rig.girar('Spine', X, -extensao);
   rig.girar('Spine1', X, -extensao);
+  respirar(rig);
   rig.girar('Neck', X, -olhar * inclinacao);
-  rig.girar('Head', X, -olhar * 0.8 * inclinacao);
+  rig.girar('Head', X, -olhar * 0.8 * inclinacao + 0.012 * oscila(rig, 0.17, 4));
+  rig.girar('Head', v(0, 1, 0), 0.018 * oscila(rig, 0.12, 5));
+}
+
+/** Respiração: o peito sobe e os ombros acompanham conforme o ar entra. */
+export function respirar(rig) {
+  const ar = vidaDe(rig).folego - 0.5;
+  rig.girar('Spine1', X, -0.012 * ar);
+  rig.girar('Spine2', X, -0.018 * ar);
+  for (const lado of [1, -1]) rig.elevarOmbro(lado, 0.03 * ar);
+}
+
+// ---------- Barra ----------
+
+/**
+ * Onde cada mão segura a barra. Uma pessoa nunca mantém a barra perfeitamente nivelada:
+ * um lado sobe um pouco antes do outro, ela desvia alguns milímetros e treme no esforço.
+ * @param {THREE.Vector3} centro centro da barra no movimento ideal
+ * @param {number} pegada distância de cada mão até o centro
+ * @param {number} [livre] 0 com a barra apoiada (no chão, no suporte), 1 solta nas mãos
+ * @returns {{1: THREE.Vector3, [-1]: THREE.Vector3, centro: THREE.Vector3, eixo: THREE.Vector3}}
+ */
+export function maosNaBarra(rig, centro, pegada, livre = 1) {
+  const forca = tensao(rig);
+  const rolar = livre * (0.006 * oscila(rig, 0.11, 11) + 0.0035 * forca * oscila(rig, 3.1, 12));
+  const guinar = livre * 0.004 * oscila(rig, 0.09, 13);
+  const c = centro.clone();
+  c.y += livre * 0.0011 * forca * oscila(rig, 6.5, 14);
+  c.x += livre * 0.003 * oscila(rig, 0.08, 15);
+  const eixo = v(Math.cos(rolar) * Math.cos(guinar), Math.sin(rolar), Math.sin(guinar)).normalize();
+  return { 1: c.clone().addScaledVector(eixo, pegada), [-1]: c.clone().addScaledVector(eixo, -pegada), centro: c, eixo };
+}
+
+/** Coloca a barra na posição e na inclinação dadas por maosNaBarra. */
+export function assentarBarra(barra, maos) {
+  barra.position.copy(maos.centro);
+  barra.quaternion.setFromUnitVectors(X, maos.eixo);
+}
+
+/** Coloca a barra passando pelos pontos em que a mão esquerda e a direita seguram. */
+export function barraEntreMaos(barra, esquerda, direita) {
+  barra.position.copy(esquerda).add(direita).multiplyScalar(0.5);
+  barra.quaternion.setFromUnitVectors(X, esquerda.clone().sub(direita).normalize());
 }
 
 /** Ângulos de câmera para exercícios em pé. `altura` é o ponto mais alto do movimento. */
@@ -101,7 +152,8 @@ export function deitarNoBanco(rig, base, arco = 0) {
   rig.raiz(base.raiz, base.giro);
   rig.girar('Spine1', X, -0.05);
   rig.girar('Spine2', X, -0.05 - arco);
-  rig.girar('Neck', X, 0.06);
+  respirar(rig);
+  rig.girar('Neck', X, 0.06 + 0.008 * oscila(rig, 0.15, 6));
   for (const lado of [1, -1]) {
     rig.ikPerna(lado, v(lado * 0.3, rig.alturaTornozelo, base.zQuadril + 0.64), v(lado * 0.35, 1, 0.5), lado * 0.3);
   }

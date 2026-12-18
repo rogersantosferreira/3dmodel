@@ -382,7 +382,7 @@ export function criarMusculos(rig) {
   modelo.updateMatrixWorld(true);
 
   const materiais = {
-    neutro: new THREE.MeshStandardMaterial({ color: 0xded7d0, roughness: 0.62, metalness: 0, vertexColors: true }),
+    neutro: new THREE.MeshStandardMaterial({ color: 0xcdbfb4, roughness: 0.58, metalness: 0, vertexColors: true }),
     primario: new THREE.MeshStandardMaterial({
       color: 0xff1f33, emissive: 0x7a0010, emissiveIntensity: 0.55, roughness: 0.45, metalness: 0,
       vertexColors: true, transparent: true, opacity: 0.84,

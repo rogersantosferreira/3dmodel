@@ -5,6 +5,7 @@ import { criarCiclo } from '../ciclo.js';
 import { criarHalter } from '../equipamentos.js';
 import { PEGADA as MAO } from '../rig.js';
 import { v, lerp, osso, pesNoChao, posicionarTronco, ritmoDoOmbro, vistasEmPe } from './comum.js';
+import { oscila } from '../vida.js';
 
 const PLANO = 0.3; // os braços sobem um pouco à frente da linha do corpo (plano da escápula)
 const EIXO_X = v(1, 0, 0);
@@ -12,6 +13,7 @@ const EIXO_X = v(1, 0, 0);
 const ciclo = criarCiclo(
   { ida: 1.2, pausaFim: 0.3, volta: 1.6, pausaInicio: 0.4 },
   { ida: 'Subida', pausaFim: 'Altura dos ombros', volta: 'Descida', pausaInicio: 'Braços ao lado' },
+  { esforco: 'ida', travada: 0.2 },
 );
 
 export default {
@@ -45,13 +47,14 @@ export default {
   },
 
   posar(rig, t, cena) {
-    const p = ciclo.progresso(t);
+    const p = ciclo.progresso(t, rig.vida);
 
     posicionarTronco(rig, { quadril: v(0, rig._pos('Hips').y - 0.015, 0.0), inclinacao: 0.07 });
     pesNoChao(rig, { afastamento: 0.14, abertura: 0.18 });
 
-    const abertura = lerp(0.2, 1.5, p); // ângulo do braço a partir da vertical
     for (const lado of [1, -1]) {
+      // ângulo do braço a partir da vertical; os dois lados nunca sobem exatamente juntos
+      const abertura = lerp(0.2, 1.5, p) + lado * 0.03 * oscila(rig, 0.1, 23);
       rig.elevarOmbro(lado, ritmoDoOmbro(abertura)); // o ombro acompanha o braço
       const ombro = rig.posicaoMundo(osso(lado, 'Arm'));
       const paraFora = v(lado * Math.cos(PLANO), 0, Math.sin(PLANO));

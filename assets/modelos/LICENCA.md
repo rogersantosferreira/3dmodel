@@ -11,7 +11,8 @@ Os dois modelos vêm da biblioteca Microsoft Rocketbox Avatar Library
 Alterações feitas para este projeto: conversão de FBX para GLB, escala para metros,
 ossos renomeados (padrão Hips, Spine, LeftArm...), coxas e clavículas reposicionadas
 na hierarquia do esqueleto, vértices duplicados unidos e texturas reduzidas
-(2048 ou 1024 px, em JPEG e PNG). Os mapas especulares não foram incluídos.
+(2048 ou 1024 px, em JPEG e PNG). Os mapas especulares foram convertidos em
+mapas de rugosidade.
 
 ## Licença original
 

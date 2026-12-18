@@ -128,6 +128,8 @@ h1 {
   font: 500 14px/1.2 var(--fonte-texto);
   font-variant-numeric: tabular-nums;
 }
+.repeticao { padding-left: 8px; border-left: 1px solid var(--linha); color: var(--suave); }
+.repeticao:empty { display: none; }
 .fase::before {
   content: "";
   width: 8px;
@@ -389,7 +391,7 @@ body.sem-painel .painel { display: none; }
     <header class="cabecalho">
       <p class="grupo" id="grupo">Peito</p>
       <h1 id="nome">Supino reto com barra</h1>
-      <p class="fase" aria-live="off"><span id="fase">Descida</span></p>
+      <p class="fase" aria-live="off"><span id="fase">Descida</span><span class="repeticao" id="repeticao"></span></p>
     </header>
     <p class="gesto">Arraste para girar. Role ou pince para aproximar.</p>
     <p class="aviso" id="aviso">Carregando…</p>

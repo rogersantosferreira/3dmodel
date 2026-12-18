@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { criarCiclo } from '../ciclo.js';
 import { criarBarra } from '../equipamentos.js';
 import { PEGADA as MAO } from '../rig.js';
-import { v, lerp, osso, pesNoChao, posicionarTronco, vistasEmPe, zDosPes } from './comum.js';
+import { v, lerp, clamp, osso, pesNoChao, posicionarTronco, vistasEmPe, zDosPes, maosNaBarra, assentarBarra } from './comum.js';
 
 const RAIO_ANILHA = 0.225; // com a anilha no chão, o eixo da barra fica nessa altura
 const PEGADA = 0.25; // mãos por fora dos joelhos
@@ -17,13 +17,15 @@ const mao = { dedos: v(0, -1, 0), palma: v(0, 0, -1) };
 const ciclo = criarCiclo(
   { ida: 1.5, pausaFim: 0.5, volta: 1.5, pausaInicio: 0.5 },
   { ida: 'Subida', pausaFim: 'Em pé', volta: 'Descida', pausaInicio: 'Barra no chão' },
+  { esforco: 'ida', travada: 0.4 },
 );
 
 /** Posiciona tronco e pernas para o ponto p da subida (0 = barra no chão, 1 = em pé). */
 function postura(rig, p, yQuadrilBaixo) {
   // As pernas estendem primeiro; o tronco levanta mais no fim.
-  const pernas = 1 - Math.pow(1 - p, 1.5);
-  const tronco = Math.pow(p, 1.4);
+  const q = clamp(p, 0, 1); // o progresso passa um nada de 0 e de 1 quando o corpo assenta
+  const pernas = 1 - Math.pow(1 - q, 1.5);
+  const tronco = Math.pow(q, 1.4);
   posicionarTronco(rig, {
     quadril: v(0, lerp(yQuadrilBaixo, rig._pos('Hips').y - 0.02, pernas), lerp(Z_QUADRIL_BAIXO, 0.04, p)),
     inclinacao: lerp(INCLINACAO_BAIXO, 0.0, tronco),
@@ -85,12 +87,12 @@ export default {
   },
 
   posar(rig, t, cena) {
-    const p = ciclo.progresso(t);
+    const p = ciclo.progresso(t, rig.vida);
     postura(rig, p, cena.yQuadrilBaixo);
-    for (const lado of [1, -1]) {
-      const ponto = pontoDaBarra(rig, lado, p);
-      rig.segurar(lado, ponto, v(lado * 0.3, 0.2, -1), mao);
-      cena.barra.position.set(0, ponto.y, ponto.z);
-    }
+    const centro = pontoDaBarra(rig, 1, p).add(pontoDaBarra(rig, -1, p)).multiplyScalar(0.5);
+    // no chão a barra está apoiada e nivelada; solta, passa a oscilar nas mãos
+    const maos = maosNaBarra(rig, centro, PEGADA, clamp(p * 6, 0, 1));
+    assentarBarra(cena.barra, maos);
+    for (const lado of [1, -1]) rig.segurar(lado, maos[lado], v(lado * 0.3, 0.2, -1), mao);
   },
 };
